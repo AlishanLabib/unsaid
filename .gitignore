@@ -1,0 +1,21 @@
+# Keep any local commercial audio files out of git
+*.flac
+*.wav
+*.aiff
+*.aif
+*.alac
+*.m4a
+*.mp3
+*.ogg
+*.opus
+*.aac
+*.webm
+audio/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.vscode/
+.idea/

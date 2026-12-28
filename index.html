@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>UNSAID</title>
+  <meta name="description" content="Somewhere between the lyrics, we find reflections of ourselves. Choose any song, generate a link, and share it as a moment worth sharing." />
+  <meta name="theme-color" content="#03070c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+
+  <!-- Open Graph / Discord / Messenger Link Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UNSAID" />
+  <meta property="og:title" content="UNSAID" />
+  <meta property="og:description" content="Somewhere between the lyrics, we find reflections of ourselves." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="UNSAID" />
+  <meta name="twitter:description" content="Somewhere between the lyrics, we find reflections of ourselves." />
+
+  <link rel="icon" id="siteFavicon" type="image/jpeg" href="data:," />
+
+  <!-- Preconnect critical media, metadata, lyrics & font origins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://itunes.apple.com" crossorigin />
+  <link rel="preconnect" href="https://lrc.red" crossorigin />
+  <link rel="preconnect" href="https://lyrics-api.binimum.org" crossorigin />
+  <link rel="preconnect" href="https://mvod.itunes.apple.com" crossorigin />
+  <link rel="preconnect" href="https://artistsignature.velixir.run" crossorigin />
+  <link rel="preconnect" href="https://www.youtube.com" crossorigin />
+  <link rel="preconnect" href="https://s.ytimg.com" crossorigin />
+  <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
+  <link rel="dns-prefetch" href="https://www.youtube.com" />
+  <link rel="dns-prefetch" href="https://googlevideo.com" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="home" data-singer="v1000" data-view="split" data-art-mode="square">
+  <!-- Ambient atmospheric backdrop -->
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__poster ambient__poster--a" id="ambientPosterA"></div>
+    <div class="ambient__poster ambient__poster--b" id="ambientPosterB"></div>
+    <div class="ambient__orb ambient__orb--teal"></div>
+    <div class="ambient__orb ambient__orb--gold"></div>
+    <div class="ambient__orb ambient__orb--ice"></div>
+    <div class="ambient__vignette"></div>
+    <div class="ambient__grain"></div>
+  </div>
+
+  <!-- Minimal top header + UNSAID wordmark + auto-hiding controls -->
+  <header class="topbar" id="topbar">
+    <button class="brand-logo" id="btnOpenStory" type="button" title="Why UNSAID exists" aria-haspopup="dialog" aria-expanded="false">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="brand-mark__bar"></span>
+        <span class="brand-mark__bar"></span>
+        <span class="brand-mark__bar"></span>
+      </span>
+      <span class="brand-logo__word">UNSAID<span class="brand-logo__dot">.</span></span>
+    </button>
+
+    <div class="topbar__right">
+      <nav class="topbar__actions" id="topbarActions" aria-label="Display options">
+        <a class="icon-pill player-only" id="btnNewLink" href="./" title="Create a new song link">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span class="icon-pill__label">New</span>
+        </a>
+
+        <div class="segmented player-only" role="group" aria-label="Artwork style">
+          <button class="segmented__btn is-active" data-art="square" title="Animated square artwork (A)">1:1</button>
+          <button class="segmented__btn" data-art="tall" title="Animated tall artwork (A)">3:4</button>
+          <button class="segmented__btn" data-art="cover" title="Static album cover">Cover</button>
+        </div>
+
+        <button class="story-pill" id="btnStoryPill" type="button" title="Why UNSAID exists" aria-haspopup="dialog" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <path d="M12 2.2c.35 3.9 1.6 6.4 3.55 7.95C17.4 11.6 19.8 11.8 21.8 12c-2 .2-4.4.4-6.25 1.85C13.6 15.4 12.35 17.9 12 21.8c-.35-3.9-1.6-6.4-3.55-7.95C6.6 12.4 4.2 12.2 2.2 12c2-.2 4.4-.4 6.25-1.85C10.4 8.6 11.65 6.1 12 2.2z"/>
+          </svg>
+          <span class="story-pill__label">Story</span>
+        </button>
+
+        <button class="icon-pill player-only" id="btnSourcePanel" title="Track info &amp; links" aria-haspopup="dialog" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <line x1="12" y1="11" x2="12" y2="16"/>
+            <circle cx="12" cy="8" r="0.8" fill="currentColor" stroke="none"/>
+          </svg>
+          <span class="icon-pill__label">Info</span>
+        </button>
+      </nav>
+
+      <button class="controls-reveal-btn player-only" id="btnRevealControls" type="button" title="Show options" aria-label="Show options">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <circle cx="5.5" cy="12" r="1.7"/>
+          <circle cx="12" cy="12" r="1.7"/>
+          <circle cx="18.5" cy="12" r="1.7"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ====================================================================
+       CREATOR HOMEPAGE (shown at `/` with no song query parameters)
+       ==================================================================== -->
+  <section class="creator-home" id="creatorHome" aria-label="Create a shareable song link">
+    <div class="creator-shell">
+      <div class="creator-hero">
+        <h1 class="creator-title">Every song holds something <em>unsaid.</em></h1>
+        <p class="creator-sub">Paste any YouTube or YouTube Music link — or search a song — to generate a live animated, word-by-word lyrics page you can share anywhere.</p>
+      </div>
+
+      <form class="creator-card" id="creatorForm" autocomplete="off">
+        <label class="creator-label" for="creatorInput">YouTube link or song name</label>
+        <div class="creator-input-row">
+          <input
+            type="text"
+            class="creator-input"
+            id="creatorInput"
+            placeholder="Paste https://youtu.be/... or type &quot;cliché mgk&quot;"
+            required
+          />
+          <button type="submit" class="creator-go-btn" id="btnCreatorLookup">
+            <span>Find Song</span>
+          </button>
+        </div>
+
+        <button type="button" class="creator-adv-toggle" id="btnToggleAdv" aria-expanded="false">
+          <span>Customize optional details</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+
+        <div class="creator-adv" id="creatorAdv" hidden>
+          <div class="creator-adv__grid">
+            <div class="creator-field">
+              <label for="advGloss">Italic subtitle (optional)</label>
+              <input type="text" id="advGloss" placeholder="e.g. a quiet line under the artist" maxlength="80" />
+            </div>
+            <div class="creator-field">
+              <label for="advSpotify">Spotify link or track ID</label>
+              <input type="text" id="advSpotify" placeholder="https://open.spotify.com/track/..." />
+            </div>
+            <div class="creator-field">
+              <label for="advYtOverride">YouTube link / ID override</label>
+              <input type="text" id="advYtOverride" placeholder="Paste audio video if different" />
+            </div>
+            <div class="creator-field">
+              <label for="advIsrc">ISRC (optional exact match)</label>
+              <input type="text" id="advIsrc" placeholder="e.g. USUG12503219" maxlength="16" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Live auto-fetched song preview -->
+        <div class="creator-preview" id="creatorPreview" hidden>
+          <div class="creator-preview__art-wrap">
+            <img id="previewArt" alt="Preview artwork" draggable="false" />
+            <span class="creator-preview__motion" id="previewMotionTag" hidden>Animated</span>
+          </div>
+          <div class="creator-preview__meta">
+            <h2 class="creator-preview__title" id="previewTitle">—</h2>
+            <p class="creator-preview__artist" id="previewArtist">—</p>
+            <div class="creator-preview__badges" id="previewBadges"></div>
+          </div>
+        </div>
+
+        <!-- Generated shareable link output -->
+        <div class="creator-output" id="creatorOutput" hidden>
+          <div class="creator-link-box">
+            <input type="text" id="generatedUrlInput" readonly aria-label="Generated shareable link" />
+            <button type="button" class="creator-copy-btn" id="btnCopyGenerated">Copy</button>
+          </div>
+          <a class="creator-open-btn" id="btnOpenGenerated" href="#">
+            <span>Open Song Page</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </a>
+        </div>
+      </form>
+
+      <a class="made-by-footer creator-footer" href="https://github.com/AlishanLabib" target="_blank" rel="noopener noreferrer">
+        <span>made by</span>
+        <strong>AlishanLabib</strong>
+      </a>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       SONG PLAYER STAGE (shown when a song URL `?q=...&yt=...` is opened)
+       ==================================================================== -->
+  <main class="stage" id="playerStage">
+    <section class="player-pane" aria-label="Now playing">
+      <div class="artwork-wrap">
+        <div class="artwork-frame" id="artworkFrame">
+          <div class="artwork-glow" id="artworkGlow" aria-hidden="true"></div>
+          <img
+            class="artwork-poster"
+            id="artworkPoster"
+            alt="Album artwork"
+            draggable="false"
+          />
+          <video
+            class="artwork-video"
+            id="artworkVideo"
+            autoplay
+            muted
+            loop
+            playsinline
+            webkit-playsinline
+            preload="auto"
+            crossorigin="anonymous"
+            aria-label="Animated album artwork"
+          ></video>
+          <div class="artwork-sheen" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="track-header">
+        <div class="track-header__text">
+          <div class="artist-signature" id="artistSignatureSlot" aria-hidden="true">
+            <img id="artistSignatureImg" alt="" draggable="false" />
+          </div>
+          <h1 class="track-title" id="trackTitle">Loading…</h1>
+          <p class="track-subtitle" id="trackSubtitle"></p>
+          <p class="track-gloss" id="trackGloss" hidden><span class="italic-accent" id="trackGlossText"></span></p>
+        </div>
+        <div class="track-meta-right">
+          <div class="singer-pill" id="singerPill" aria-live="polite">
+            <span class="singer-pill__dot"></span>
+            <span class="singer-pill__label" id="singerLabel">Instrumental</span>
+          </div>
+          <span class="audio-quality-slot" id="audioQualitySlot"></span>
+        </div>
+      </div>
+
+      <div class="scrubber-block">
+        <div class="scrubber" id="scrubber" role="slider" aria-label="Song progress" aria-valuemin="0" aria-valuemax="180" aria-valuenow="0" tabindex="0">
+          <div class="scrubber__track">
+            <div class="scrubber__buffered" id="scrubberBuffered"></div>
+            <div class="scrubber__fill" id="scrubberFill"></div>
+            <div class="scrubber__chapters" id="scrubberChapters" aria-hidden="true"></div>
+          </div>
+          <div class="scrubber__thumb" id="scrubberThumb"></div>
+          <div class="scrubber__tooltip" id="scrubberTooltip" aria-hidden="true">0:00</div>
+        </div>
+        <div class="time-row">
+          <span id="timeCurrent">0:00</span>
+          <span class="chapter-now" id="chapterNow">Intro</span>
+          <span id="timeRemaining">−0:00</span>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button class="ctrl-btn ctrl-btn--ghost" id="btnLoop" title="Loop track (L)" aria-pressed="false" aria-label="Toggle loop">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+            <path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn" id="btnPrevLine" title="Previous lyric line (↑)" aria-label="Previous lyric line">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+            <path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn ctrl-btn--play" id="btnPlay" title="Play / Pause (Space)" aria-label="Play">
+          <svg class="icon-play" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path d="M7.5 5.3v13.4a.8.8 0 0 0 1.22.68l10.6-6.7a.8.8 0 0 0 0-1.36L8.72 4.62A.8.8 0 0 0 7.5 5.3z"/>
+          </svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <rect x="6.5" y="5" width="4" height="14" rx="1.2"/>
+            <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
+          </svg>
+          <span class="play-spinner" aria-hidden="true"></span>
+        </button>
+
+        <button class="ctrl-btn" id="btnNextLine" title="Next lyric line (↓)" aria-label="Next lyric line">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+            <path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/>
+          </svg>
+        </button>
+
+        <button class="ctrl-btn ctrl-btn--ghost" id="btnShareCurrent" title="Create shareable lyric card" aria-label="Share current lyric">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sub-controls" id="subControlsRow">
+        <div class="volume-control">
+          <button class="mini-icon-btn" id="btnMute" title="Mute / Unmute (M)" aria-label="Mute">
+            <svg class="vol-high" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg class="vol-muted" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+          <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="85" aria-label="Volume" />
+        </div>
+      </div>
+
+      <!-- Invisible in-viewport YouTube Music audio host -->
+      <div class="yt-audio-host" id="ytAudioHost" aria-hidden="true">
+        <div id="ytPlayerMount"></div>
+      </div>
+
+      <!-- Shown only when embedding is restricted -->
+      <a class="yt-blocked-pill" id="ytBlockedPill" href="#" target="_blank" rel="noopener noreferrer" hidden>
+        <span id="ytBlockedText">Embed restricted here · Open on YT Music</span>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          <polyline points="15 3 21 3 21 9"/>
+          <line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+      </a>
+
+      <a class="made-by-footer" id="madeByFooter" href="https://github.com/AlishanLabib" target="_blank" rel="noopener noreferrer" title="AlishanLabib on GitHub">
+        <span>made by</span>
+        <strong id="madeByName">AlishanLabib</strong>
+      </a>
+    </section>
+
+    <section class="lyrics-pane" aria-label="Word-by-word lyrics">
+      <div class="lyrics-scroller" id="lyricsScroller">
+        <div class="lyrics-list" id="lyricsList"></div>
+      </div>
+
+      <button class="return-live-btn" id="btnReturnLive" type="button">
+        <span class="return-live-btn__pulse"></span>
+        <span>Back to playing line</span>
+      </button>
+    </section>
+  </main>
+
+  <!-- Track Info Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="sourceDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div class="drawer__head">
+      <div>
+        <p class="drawer__eyebrow">TRACK INFO</p>
+        <h2 class="drawer__title" id="drawerTitle">Now Playing</h2>
+      </div>
+      <button class="mini-icon-btn" id="btnCloseDrawer" aria-label="Close panel">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <button class="story-teaser" id="btnDrawerStory" type="button">
+      <div class="story-teaser__top">
+        <span class="story-teaser__kicker">WHY UNSAID EXISTS</span>
+        <span class="story-teaser__arrow" aria-hidden="true">→</span>
+      </div>
+      <p class="story-teaser__quote">“Somewhere between the lyrics, we find reflections of ourselves.”</p>
+    </button>
+
+    <div class="drawer__section" id="drawerLinksSection">
+      <h3 class="drawer__label">Listen &amp; references</h3>
+      <div class="ext-links" id="extLinksContainer"></div>
+      <div class="spotify-embed-wrap" id="spotifyEmbedWrap" hidden>
+        <iframe
+          id="spotifyEmbedFrame"
+          title="Spotify preview"
+          width="100%"
+          height="80"
+          frameborder="0"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+      </div>
+    </div>
+
+    <div class="drawer__section drawer__section--meta">
+      <h3 class="drawer__label">Credits &amp; vocal guide</h3>
+      <div class="vocal-legend" id="vocalLegend"></div>
+      <p class="drawer__credits" id="drawerCredits">
+        <strong>Lyrics Source:</strong> <span id="lyricSourceReadout">Fetching live…</span><br />
+        <strong>Motion Artwork:</strong> Apple Music HLS<br />
+        <strong>Artist Signatures:</strong> <a class="drawer__credit-link" href="https://artistsignature.velixir.run/" target="_blank" rel="noopener noreferrer">velixir.run</a><br />
+        <strong>Made by:</strong> <a class="drawer__credit-link" id="creditsAuthorLink" href="https://github.com/AlishanLabib" target="_blank" rel="noopener noreferrer">AlishanLabib</a>
+      </p>
+    </div>
+  </aside>
+
+  <!-- Shareable Lyric Card Modal -->
+  <div class="modal-backdrop" id="shareModalBackdrop" hidden></div>
+  <div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle" hidden>
+    <div class="modal__head">
+      <div class="modal__head-left">
+        <h2 class="modal__title" id="shareModalTitle">Share Lyrics</h2>
+        <span class="share-count" id="shareCount">1 line</span>
+      </div>
+      <button class="mini-icon-btn" id="btnCloseShare" aria-label="Close share dialog">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="share-toolbar">
+      <div class="segmented share-mode-seg" role="group" aria-label="Selection mode">
+        <button type="button" class="segmented__btn is-active" data-share-mode="single">Single</button>
+        <button type="button" class="segmented__btn" data-share-mode="multi">Multi (up to 5)</button>
+      </div>
+      <button type="button" class="share-es-toggle is-active" id="btnToggleShareEs" aria-pressed="true" title="Include original-language lyrics on card">ORIG</button>
+    </div>
+
+    <div class="share-preview">
+      <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+    </div>
+
+    <div class="share-picker" id="sharePicker" aria-label="Select lyric lines to share"></div>
+
+    <div class="modal__actions">
+      <button class="btn-secondary" id="btnCopyLyricText">Copy text</button>
+      <button class="btn-primary" id="btnDownloadCard">Download PNG</button>
+    </div>
+  </div>
+
+  <!-- Quiet Story / Manifesto Modal ("Why UNSAID exists.") -->
+  <div class="modal-backdrop" id="storyModalBackdrop" hidden></div>
+  <div class="story-modal" id="storyModal" role="dialog" aria-modal="true" aria-labelledby="storyModalTitle" hidden>
+    <div class="story-modal__head">
+      <span class="story-modal__wordmark">UNSAID<span class="brand-logo__dot">.</span></span>
+      <button class="mini-icon-btn" id="btnCloseStory" aria-label="Close story">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <h2 class="story-modal__title" id="storyModalTitle">Why UNSAID exists.</h2>
+
+    <div class="story-modal__body">
+      <p>Every day, we share songs, lyrics, and little pieces of ourselves across social media, Discord profiles, and Messenger notes. But behind every shared song, there can be an untold story, an unspoken thought, or an emotion too heavy to put into words.</p>
+      <p>UNSAID is a space for everything we’re thinking, feeling, and going through but struggle to express. A place where songs mean more than just music, where stories find a voice, and where you can choose your music and share the link on every platform as a moment worth sharing.</p>
+    </div>
+
+    <blockquote class="story-modal__quote">
+      Somewhere between the lyrics, we find reflections of ourselves.
+    </blockquote>
+
+    <div class="story-modal__foot">
+      <a class="story-modal__author" href="https://github.com/AlishanLabib" target="_blank" rel="noopener noreferrer">Made by AlishanLabib</a>
+      <button class="story-modal__cta" id="btnStoryListen" type="button">Back to song</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/hls.min.js"></script>
+  <script src="js/lyrics-data.js"></script>
+  <script src="js/lyrics-providers.js"></script>
+  <script src="js/artwork.js"></script>
+  <script src="js/artist-signature.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/lyrics-engine.js"></script>
+  <script src="js/share-card.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
