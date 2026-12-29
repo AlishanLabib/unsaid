@@ -20,9 +20,18 @@
       this.loadToken = 0;
       this.hasPlayedOnce = false;
 
+      this.poster.hidden = true;
+      this.poster.addEventListener('load', () => {
+        if (this.poster.getAttribute('src')) this.poster.hidden = false;
+      });
+      this.poster.addEventListener('error', () => {
+        this.poster.hidden = true;
+      });
+
       // Crossfade ambient poster layers smoothly (safe when poster is loaded dynamically)
       const initialPoster = config.squarePoster || config.albumCover || '';
       if (initialPoster) {
+        this.poster.src = initialPoster;
         this.posterA.style.backgroundImage = `url('${initialPoster}')`;
         this.posterA.classList.add('is-visible');
       }
@@ -122,8 +131,12 @@
         const staticSrc = this.config.albumCover || this.config.squarePoster || '';
         if (staticSrc) {
           this.poster.src = staticSrc;
+          this.poster.hidden = false;
           if (this.miniArt) this.miniArt.src = staticSrc;
           this._swapAmbientPoster(staticSrc);
+        } else {
+          this.poster.removeAttribute('src');
+          this.poster.hidden = true;
         }
         this._setChip('Album Art', 'is-static');
         return;

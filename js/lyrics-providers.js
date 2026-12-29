@@ -95,12 +95,14 @@
    */
   function stripDecorations(rawTitle) {
     let t = String(rawTitle || '')
+      .replace(/^\s*(?:official\s*(?:music\s*)?(?:video|audio|lyric(?:al)?(?:\s*video)?)|lyrical?(?:\s*video)?|lyrics?|full\s*(?:song|video|audio)|video\s*song|audio\s*song|music\s*video|song|audio|video|hd|4k|ost|mv|m\/v)\s*[:\-–—|]+\s*/i, '')
       .replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s+[^\)\]]*[\)\]]/gi, '')
-      .replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:video|audio|visualizer|lyric\s*video|hd|4k|mv)|pseudo\s*audio|lyrics?|audio|visualizer|music\s*video|hd|4k|explicit|clean|m\/v|topic|hq)\s*[\)\]]/gi, '')
+      .replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:video|audio|visualizer|lyric(?:al)?\s*video|hd|4k|mv)|pseudo\s*audio|lyrical?|lyrics?|audio|visualizer|music\s*video|full\s*(?:song|video|audio)|hd|4k|explicit|clean|m\/v|topic|hq)\s*[\)\]]/gi, '')
       .replace(/\s*[\(\[]\s*(?:mixed|dj\s*mix|radio\s*edit|remaster(?:ed)?(?:\s*\d{4})?|album\s*version|single\s*version|original\s*mix)\s*[\)\]]/gi, '')
       .replace(/\s*[\(\[]\s*[^)\]]*\b(?:remix|flip|bootleg|edit|version|instrumental|karaoke|mixed|mix|cover|acoustic|live|demo|slowed|sped\s*up)\b[^)\]]*[\)\]]/gi, '')
       .replace(/\s*\|\s*.*$/, '')
       .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i, '')
+      .replace(/\s*[:\-–—]+\s*(?:official\s*(?:music\s*)?(?:video|audio)|lyrical?(?:\s*video)?|full\s*(?:song|video|audio)|video\s*song|audio)\s*$/i, '')
       .replace(/\s+/g, ' ')
       .trim();
     return t || String(rawTitle || '').trim();
@@ -224,7 +226,7 @@
     }
 
     // Hard artist gate (unless exact title + almost identical duration)
-    if (!aOk && !(tm.exact && durSec && candDur && durDiff <= 3)) {
+    if (!aOk && !(tm.exact && (!tArtist || (durSec && candDur && durDiff <= 4)))) {
       return { ok: false, score: -900 };
     }
 
@@ -1132,13 +1134,20 @@
 
     // Check if US results already have a clean non-variant match covering ALL query tokens
     const scoredUs = usResults.map((r) => scoreItunesCandidate(r, cleanedQ || rawQ, expectedDur));
-    const hasCleanUs = scoredUs.some((x) => x.isCleanOriginal && x.score >= 100);
+    let hasClean = scoredUs.some((x) => x.isCleanOriginal && x.score >= 100);
 
-    if (!hasCleanUs) {
-      try {
-        const gbResults = await fetchItunesBatch(cleanedQ || rawQ, 'GB', 20);
-        combined.push(...gbResults);
-      } catch (_) {}
+    if (!hasClean) {
+      for (const cc of ['GB', 'IN']) {
+        try {
+          const extra = await fetchItunesBatch(cleanedQ || rawQ, cc, 20);
+          combined.push(...extra);
+          const scoredExtra = extra.map((r) => scoreItunesCandidate(r, cleanedQ || rawQ, expectedDur));
+          if (scoredExtra.some((x) => x.isCleanOriginal && x.score >= 100)) {
+            hasClean = true;
+            break;
+          }
+        } catch (_) {}
+      }
     }
 
     // Deduplicate by trackId or normalized (coreTitle + primaryArtist + duration)
@@ -1245,7 +1254,8 @@
 
   function cleanSongQuery(rawTitle, authorName) {
     const stripped = stripDecorations(rawTitle)
-      .replace(/\b(?:official\s*(?:music\s*)?video|full\s*video(?:\s*song)?|video\s*song|lyrical\s*video|lyric\s*video|official\s*audio|full\s*audio|music\s*video|visualizer|m\/v|mv|video)\b/gi, ' ')
+      .replace(/^\s*(?:official\s*(?:music\s*)?(?:video|audio)|lyrical?(?:\s*video)?|lyrics?|full\s*(?:song|video|audio)|video\s*song|audio\s*song|music\s*video|song|audio|video)\s*[:\-–—|]+\s*/i, '')
+      .replace(/\b(?:official\s*(?:music\s*)?video|full\s*video(?:\s*song)?|video\s*song|lyrical?\s*video|official\s*audio|full\s*audio|music\s*video|visualizer|m\/v|mv|video)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
     let a = String(authorName || '')

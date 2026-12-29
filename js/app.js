@@ -181,7 +181,7 @@
       const LP = window.LyricsProviders;
       const title = meta?.title || fallbackQuery || 'Selected Track';
       const artists = meta?.artists || '';
-      const coreTitle = meta ? LP.stripDecorations(meta.title) : fallbackQuery;
+      const coreTitle = meta ? LP.stripDecorations(meta.title) : LP.stripDecorations(fallbackQuery);
       const primaryArtist = meta ? meta.artists.split(/\s*(?:&|,|\/)\s*/)[0].trim() : '';
       const cleanQ = meta ? `${coreTitle} ${primaryArtist}`.trim() : fallbackQuery;
 
@@ -1038,10 +1038,26 @@
     const LP = window.LyricsProviders;
     if (!LP) return;
 
-    let searchQuery = queryParam;
+    let searchQuery = LP.stripDecorations ? LP.stripDecorations(queryParam) : queryParam;
+    if (customYt && !track.artwork.albumCover) {
+      const ytThumb = `https://i.ytimg.com/vi/${encodeURIComponent(customYt)}/hqdefault.jpg`;
+      track.artwork = Object.assign({}, track.artwork, {
+        albumCover: ytThumb,
+        squarePoster: ytThumb,
+        tallPoster: ytThumb,
+      });
+      artwork.config = track.artwork;
+      artwork.mode = null;
+      artwork.setMode('cover');
+      shareCard.setCover(ytThumb);
+    }
     if (!searchQuery && customYt) {
       const ytInfo = await LP.resolveYouTubeTitle(customYt);
-      if (ytInfo && ytInfo.query) searchQuery = ytInfo.query;
+      if (ytInfo && ytInfo.query) searchQuery = LP.stripDecorations(ytInfo.query);
+    }
+    if (searchQuery && LP.stripDecorations(track.title) !== track.title) {
+      track.title = searchQuery;
+      hydrateTrackUI(track, lastLyricMeta);
     }
 
     // 1. Fetch official track metadata from iTunes Search API
