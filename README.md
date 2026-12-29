@@ -40,6 +40,7 @@ Optional parameters (generated automatically by the homepage picker):
 | `sp` | Spotify track ID (adds Spotify link + preview embed in Info) |
 | `isrc` | Exact recording ISRC for direct `lrc.red` TTML lookup |
 | `gloss` | Optional italic subtitle line under the artist name |
+| `tr` | `0` to show original lyrics only (omit or `1` to show translation with original) |
 
 ## Keyboard Shortcuts (Player)
 | Key | Action |

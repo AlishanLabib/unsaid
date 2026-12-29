@@ -22,6 +22,8 @@
   const customAlbumId = (urlParams.get('albumId') || '').trim();
   const customStorefront = (urlParams.get('sf') || '').trim().toLowerCase().slice(0, 2);
   const customDurSec = Number(urlParams.get('dur') || 0) || 0;
+  const trRaw = (urlParams.get('tr') || '').trim().toLowerCase();
+  const showTranslation = !['0', 'false', 'off'].includes(trRaw);
 
   const isPlayerMode = Boolean(queryParam || customYt || customIsrc);
   document.body.dataset.page = isPlayerMode ? 'player' : 'home';
@@ -107,6 +109,7 @@
     const advYtOverride = document.getElementById('advYtOverride');
     const advYtBackup = document.getElementById('advYtBackup');
     const advIsrc = document.getElementById('advIsrc');
+    const toggleTranslation = document.getElementById('toggleTranslation');
 
     const preview = document.getElementById('creatorPreview');
     const previewArt = document.getElementById('previewArt');
@@ -167,6 +170,7 @@
       if (isrcVal) params.set('isrc', isrcVal);
       const glossVal = advGloss.value.trim();
       if (glossVal) params.set('gloss', glossVal);
+      if (toggleTranslation && !toggleTranslation.checked) params.set('tr', '0');
       return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
     }
 
@@ -217,6 +221,9 @@
         } else if (lastResolved.isMusicVideo) {
           chips.push('<span class="creator-chip creator-chip--warn">Music Video</span>');
         }
+      }
+      if (toggleTranslation && !toggleTranslation.checked) {
+        chips.push('<span class="creator-chip">Original Lyrics Only</span>');
       }
       previewBadges.innerHTML = chips.join('');
 
@@ -318,6 +325,7 @@
           sp: (u.searchParams.get('sp') || '').trim(),
           isrc: (u.searchParams.get('isrc') || '').trim(),
           gloss: (u.searchParams.get('gloss') || '').trim(),
+          tr: (u.searchParams.get('tr') || '').trim().toLowerCase(),
         };
       } catch (_) {
         return null;
@@ -326,6 +334,18 @@
 
     [advGloss, advSpotify, advYtOverride, advYtBackup, advIsrc].forEach((el) => {
       el?.addEventListener('input', refreshGeneratedUrl);
+    });
+    toggleTranslation?.addEventListener('change', () => {
+      refreshGeneratedUrl();
+      if (lastResolved) {
+        const idx = lastCandidates.findIndex((c) => c === lastResolved.meta);
+        selectCandidate(lastResolved.meta, lastResolved.ytId, lastResolved.query, idx);
+      }
+      showToast(
+        toggleTranslation.checked
+          ? 'Translation ON — shows translation with original'
+          : 'Translation OFF — shows original lyrics only'
+      );
     });
 
     form?.addEventListener('submit', async (ev) => {
@@ -361,6 +381,9 @@
           if (parsedShare.sp && advSpotify) advSpotify.value = parsedShare.sp;
           if (parsedShare.isrc && advIsrc) advIsrc.value = parsedShare.isrc;
           if (parsedShare.gloss && advGloss) advGloss.value = parsedShare.gloss;
+          if (toggleTranslation) {
+            toggleTranslation.checked = !['0', 'false', 'off'].includes(parsedShare.tr);
+          }
         }
 
         if (ytId) {
@@ -1175,7 +1198,7 @@
         })
       : Promise.resolve();
 
-    const lyricsPromise = LP.fetchLiveLyrics(track)
+    const lyricsPromise = LP.fetchLiveLyrics(track, { includeTranslation: showTranslation })
       .then((result) => {
         data.lines = result.lines;
         data.chapters = result.chapters && result.chapters.length ? result.chapters : data.chapters;

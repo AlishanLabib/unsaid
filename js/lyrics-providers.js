@@ -359,7 +359,8 @@
    * Parses Apple Music / lrc.red TTML XML verbatim.
    * For Bangla songs, suppresses English translation so only pure Bangla renders.
    */
-  function parseTTML(xmlText, track, sourceName, sourceUrl) {
+  function parseTTML(xmlText, track, sourceName, sourceUrl, opts = {}) {
+    const includeTranslation = opts.includeTranslation !== false;
     const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
     if (doc.querySelector('parsererror')) {
       throw new Error('Invalid TTML XML');
@@ -379,10 +380,10 @@
     const bodyTextSample = (body.textContent || '').slice(0, 400);
     const originalIsBangla = isBanglaLanguage(rootLang, bodyTextSample);
 
-    // Extract official embedded English translation (skipped for English & Bangla songs)
+    // Extract official embedded English translation (skipped when disabled, English, or Bangla)
     const translationMap = new Map();
     let translationLang = null;
-    if (!originalIsBangla && !rootLang.startsWith('en')) {
+    if (includeTranslation && !originalIsBangla && !rootLang.startsWith('en')) {
       const translationNodes = allByLocal(doc, 'translation');
       const chosenTrans = translationNodes.find((tr) => {
         const lang = (getAttrAny(tr, ['lang']) || '').toLowerCase();
@@ -772,14 +773,14 @@
     }
   }
 
-  async function fetchFromLrcRed(track) {
+  async function fetchFromLrcRed(track, opts = {}) {
     if (!track.isrc) throw new Error('No ISRC');
     const url = `https://lrc.red/s/${encodeURIComponent(track.isrc)}.ttml`;
     const xml = await fetchTextWithTimeout(url);
-    return parseTTML(xml, track, PROVIDERS.LRC_RED, url);
+    return parseTTML(xml, track, PROVIDERS.LRC_RED, url, opts);
   }
 
-  async function fetchFromBiniLyrics(track) {
+  async function fetchFromBiniLyrics(track, opts = {}) {
     const coreTitle = stripDecorations(track.title);
     const primaryArtist = primaryArtistOf(track.artists);
     const durSec = Math.round((track.durationMs || 0) / 1000);
@@ -813,10 +814,10 @@
     if (!best || !best.lyricsUrl) throw new Error('No accurate BiniLyrics match');
     const xml = await fetchTextWithTimeout(best.lyricsUrl);
     if (!xml.includes('<tt')) throw new Error('BiniLyrics TTML unavailable');
-    return parseTTML(xml, track, PROVIDERS.BINI, best.lyricsUrl);
+    return parseTTML(xml, track, PROVIDERS.BINI, best.lyricsUrl, opts);
   }
 
-  async function fetchFromLyricsPlus(track) {
+  async function fetchFromLyricsPlus(track, opts = {}) {
     const coreTitle = stripDecorations(track.title);
     const primaryArtist = primaryArtistOf(track.artists);
     const durSec = Math.round((track.durationMs || 0) / 1000);
@@ -853,7 +854,7 @@
         const ttmlUrl = `${meta.sourceUrl}.ttml`;
         const xml = await fetchTextWithTimeout(ttmlUrl, 4500);
         if (xml.includes('<tt')) {
-          const upgraded = parseTTML(xml, track, PROVIDERS.LRC_RED, ttmlUrl);
+          const upgraded = parseTTML(xml, track, PROVIDERS.LRC_RED, ttmlUrl, opts);
           if (upgraded && upgraded.lines && upgraded.lines.length) {
             return upgraded;
           }
@@ -866,7 +867,7 @@
     return parsed;
   }
 
-  async function fetchFromUnison(track) {
+  async function fetchFromUnison(track, opts = {}) {
     const coreTitle = stripDecorations(track.title);
     const primaryArtist = primaryArtistOf(track.artists);
     const durSec = Math.round((track.durationMs || 0) / 1000);
@@ -896,7 +897,7 @@
           if (!verdict.ok) continue;
         }
         if (String(format || '').toLowerCase() === 'ttml') {
-          return parseTTML(lyrics, track, PROVIDERS.UNISON, url);
+          return parseTTML(lyrics, track, PROVIDERS.UNISON, url, opts);
         }
         if (String(syncType || '').toLowerCase() === 'plain') {
           return parsePlainLyrics(lyrics, track, PROVIDERS.UNISON, url);
@@ -967,12 +968,13 @@
    * Ties break in favor of official TTML sources (and embedded translations for
    * non-English, non-Bangla tracks).
    */
-  async function fetchLiveLyrics(track) {
+  async function fetchLiveLyrics(track, opts = {}) {
+    const includeTranslation = opts.includeTranslation !== false;
     const tasks = [
-      { name: PROVIDERS.LRC_RED, fn: () => fetchFromLrcRed(track) },
-      { name: PROVIDERS.BINI, fn: () => fetchFromBiniLyrics(track) },
-      { name: PROVIDERS.LYRICSPLUS, fn: () => fetchFromLyricsPlus(track) },
-      { name: PROVIDERS.UNISON, fn: () => fetchFromUnison(track) },
+      { name: PROVIDERS.LRC_RED, fn: () => fetchFromLrcRed(track, { includeTranslation }) },
+      { name: PROVIDERS.BINI, fn: () => fetchFromBiniLyrics(track, { includeTranslation }) },
+      { name: PROVIDERS.LYRICSPLUS, fn: () => fetchFromLyricsPlus(track, { includeTranslation }) },
+      { name: PROVIDERS.UNISON, fn: () => fetchFromUnison(track, { includeTranslation }) },
       { name: PROVIDERS.LRCLIB, fn: () => fetchFromLrcLib(track) },
     ];
 
@@ -985,7 +987,7 @@
         const item = res.value;
         const rank =
           (TIMING_TIER_SCORE[item.timing] || 0) +
-          (item.hasTranslation ? 25 : 0) +
+          (includeTranslation && item.hasTranslation ? 25 : 0) +
           (PROVIDER_TIE_SCORE[item.source] || 0) +
           (Array.isArray(item.songwriters) && item.songwriters.length ? 3 : 0);
         candidates.push({ item, rank });
