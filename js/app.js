@@ -121,6 +121,7 @@
     const resultsList = document.getElementById('creatorResultsList');
     const suggestWrap = document.getElementById('creatorSuggest');
     const suggestNote = document.getElementById('creatorSuggestNote');
+    const ytListEl = document.getElementById('creatorYtList');
     const suggestTopicLink = document.getElementById('suggestTopicLink');
     const suggestOfficialLink = document.getElementById('suggestOfficialLink');
     const suggestLyricLink = document.getElementById('suggestLyricLink');
@@ -134,7 +135,64 @@
 
     let lastResolved = null;
     let lastCandidates = [];
+    let ytSuggestToken = 0;
 
+    async function loadYouTubeSuggestions(searchText, durSec, activeYtId) {
+      if (!ytListEl || !searchText) return;
+      const token = ++ytSuggestToken;
+      ytListEl.innerHTML = '<div class="creator-yt-loading">Finding Topic / Audio &amp; Lyrics on YouTube…</div>';
+      try {
+        const url = `/api/yt?q=${encodeURIComponent(searchText)}${durSec ? `&dur=${Math.round(durSec)}` : ''}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (token !== ytSuggestToken) return;
+        const items = Array.isArray(json.results) ? json.results : [];
+        if (!items.length) {
+          ytListEl.innerHTML = '';
+          return;
+        }
+        ytListEl.innerHTML = items.map((v) => {
+          const isSel = v.id === activeYtId;
+          const badgeCls = v.kind === 'topic'
+            ? 'creator-yt-badge--topic'
+            : v.kind === 'lyrics'
+              ? 'creator-yt-badge--lyrics'
+              : 'creator-yt-badge--audio';
+          return (
+            `<button type="button" class="creator-yt-item${isSel ? ' is-active' : ''}" role="option" aria-selected="${isSel}" data-yt-id="${escapeHtml(v.id)}" data-yt-kind="${escapeHtml(v.kind)}">` +
+            `<img class="creator-yt-thumb" src="${escapeHtml(v.thumbnail)}" alt="" loading="lazy" />` +
+            `<span class="creator-yt-info">` +
+            `<span class="creator-yt-title">${escapeHtml(v.title)}</span>` +
+            `<span class="creator-yt-sub">${escapeHtml(v.channel)} · ${escapeHtml(v.duration)}</span>` +
+            `</span>` +
+            `<span class="creator-yt-badge ${badgeCls}">${escapeHtml(v.label)}</span>` +
+            `</button>`
+          );
+        }).join('');
+
+        ytListEl.querySelectorAll('.creator-yt-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const chosenId = btn.dataset.ytId;
+            const chosenKind = btn.dataset.ytKind;
+            if (!chosenId || !lastResolved) return;
+            lastResolved.ytId = chosenId;
+            lastResolved.isTopic = chosenKind === 'topic';
+            lastResolved.isMusicVideo = chosenKind === 'video';
+            if (advYtOverride) advYtOverride.value = `https://www.youtube.com/watch?v=${chosenId}`;
+            ytListEl.querySelectorAll('.creator-yt-item').forEach((el) => {
+              const on = el.dataset.ytId === chosenId;
+              el.classList.toggle('is-active', on);
+              el.setAttribute('aria-selected', String(on));
+            });
+            refreshGeneratedUrl();
+            showToast(`Switched YouTube source (${btn.querySelector('.creator-yt-badge')?.textContent || 'Audio'})`);
+          });
+        });
+      } catch (_) {
+        if (token === ytSuggestToken) ytListEl.innerHTML = '';
+      }
+    }
     function fmtDurSec(ms) {
       const s = Math.max(0, Math.round((ms || 0) / 1000));
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -227,24 +285,18 @@
       }
       previewBadges.innerHTML = chips.join('');
 
-      // Populate top-suggested YouTube links in order: Topic / Audio -> Official Audio -> Lyrics
       if (suggestWrap && cleanQ) {
         const ytSearch = (suffix) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${cleanQ} ${suffix}`.trim())}`;
         if (suggestTopicLink) suggestTopicLink.href = ytSearch('topic');
         if (suggestOfficialLink) suggestOfficialLink.href = ytSearch('official audio');
         if (suggestLyricLink) suggestLyricLink.href = ytSearch('lyrics');
         if (suggestNote) {
-          if (lastResolved.isMusicVideo) {
-            suggestNote.innerHTML = 'Music video detected — pick <strong>Topic / Audio</strong> first, or <strong>Lyrics</strong>, for exact sync:';
-          } else if (lastResolved.isTopic) {
-            suggestNote.innerHTML = '<strong>Topic / Audio</strong> selected (best sync). If blocked, try <strong>Official Audio</strong> or <strong>Lyrics</strong>:';
-          } else if (!lastResolved.ytId) {
-            suggestNote.innerHTML = 'Pick in order — <strong>Topic / Audio</strong> first (best sync), then <strong>Official Audio</strong> or <strong>Lyrics</strong>:';
-          } else {
-            suggestNote.innerHTML = 'Need better sync or hit a block? Try <strong>Topic / Audio</strong>, <strong>Official Audio</strong>, or <strong>Lyrics</strong>:';
-          }
+          suggestNote.textContent = lastResolved.isMusicVideo
+            ? 'Music video detected — click a Topic / Audio or Lyrics suggestion below for best sync:'
+            : 'Suggested YouTube audio (Topic / Audio → Official Audio → Lyrics)';
         }
         suggestWrap.hidden = false;
+        loadYouTubeSuggestions(cleanQ, meta?.durationMs ? meta.durationMs / 1000 : 0, lastResolved.ytId);
       }
 
       preview.hidden = false;

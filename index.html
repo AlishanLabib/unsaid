@@ -172,9 +172,27 @@
           </div>
         </div>
 
+        <!-- Real clickable YouTube suggestions right at the top (Topic / Audio -> Official Audio -> Lyrics) -->
+        <div class="creator-suggest" id="creatorSuggest" hidden>
+          <p class="creator-results__label" id="creatorSuggestNote">Suggested YouTube audio (Topic / Audio → Lyrics)</p>
+          <div class="creator-yt-list" id="creatorYtList" role="listbox" aria-label="Suggested YouTube videos"></div>
+          <div class="creator-suggest__row">
+            <a class="creator-suggest-btn creator-suggest-btn--primary" id="suggestTopicLink" href="#" target="_blank" rel="noopener noreferrer">
+              <span>Topic / Audio ↗</span>
+            </a>
+            <a class="creator-suggest-btn" id="suggestOfficialLink" href="#" target="_blank" rel="noopener noreferrer">
+              <span>Official Audio ↗</span>
+            </a>
+            <a class="creator-suggest-btn" id="suggestLyricLink" href="#" target="_blank" rel="noopener noreferrer">
+              <span>Lyrics ↗</span>
+            </a>
+            <button type="button" class="creator-suggest-swap" id="btnSwapYtLink">Swap YT link</button>
+          </div>
+        </div>
+
         <!-- Live search results picker (prevents remix / mix / cover mismatches) -->
         <div class="creator-results" id="creatorResults" hidden>
-          <p class="creator-results__label">Pick the exact song version</p>
+          <p class="creator-results__label">Pick the exact song metadata</p>
           <div class="creator-results__list" id="creatorResultsList" role="listbox" aria-label="Matching songs"></div>
         </div>
 
@@ -188,23 +206,6 @@
             <h2 class="creator-preview__title" id="previewTitle">—</h2>
             <p class="creator-preview__artist" id="previewArtist">—</p>
             <div class="creator-preview__badges" id="previewBadges"></div>
-          </div>
-        </div>
-
-        <!-- Suggested best-sync YouTube audio links (creator side only) -->
-        <div class="creator-suggest" id="creatorSuggest" hidden>
-          <p class="creator-suggest__note" id="creatorSuggestNote">Best-sync YouTube search order: <strong>Topic / Audio</strong>, then <strong>Lyrics</strong>.</p>
-          <div class="creator-suggest__row">
-            <a class="creator-suggest-btn creator-suggest-btn--primary" id="suggestTopicLink" href="#" target="_blank" rel="noopener noreferrer">
-              <span>Topic / Audio ↗</span>
-            </a>
-            <a class="creator-suggest-btn" id="suggestOfficialLink" href="#" target="_blank" rel="noopener noreferrer">
-              <span>Official Audio ↗</span>
-            </a>
-            <a class="creator-suggest-btn" id="suggestLyricLink" href="#" target="_blank" rel="noopener noreferrer">
-              <span>Lyrics ↗</span>
-            </a>
-            <button type="button" class="creator-suggest-swap" id="btnSwapYtLink">Swap YT link</button>
           </div>
         </div>
 

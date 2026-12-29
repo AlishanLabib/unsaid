@@ -1041,6 +1041,113 @@ body[data-page="home"] .topbar__actions {
   align-items: center;
 }
 
+.creator-yt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 244px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.creator-yt-list:empty {
+  display: none;
+}
+
+.creator-yt-loading {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 6px 2px;
+}
+
+.creator-yt-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.creator-yt-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.creator-yt-item.is-active {
+  background: linear-gradient(135deg, rgba(121, 236, 208, 0.16), rgba(76, 143, 166, 0.16));
+  border-color: rgba(121, 236, 208, 0.52);
+}
+
+.creator-yt-thumb {
+  flex-shrink: 0;
+  width: 56px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #050a10;
+}
+
+.creator-yt-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.creator-yt-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creator-yt-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creator-yt-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.creator-yt-badge--topic {
+  color: #071017;
+  background: linear-gradient(135deg, #b8e4f0, #79ecd0);
+}
+
+.creator-yt-badge--audio {
+  color: #93c4d6;
+  background: rgba(147, 196, 214, 0.14);
+  border: 1px solid rgba(147, 196, 214, 0.34);
+}
+
+.creator-yt-badge--lyrics {
+  color: #f6d5c0;
+  background: rgba(221, 184, 161, 0.15);
+  border: 1px solid rgba(221, 184, 161, 0.38);
+}
+
 .creator-suggest-btn {
   display: inline-flex;
   align-items: center;
