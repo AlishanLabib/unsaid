@@ -1224,7 +1224,11 @@
           : result.timing === 'line'
             ? 'line-synced'
             : 'plain text';
-        const transTag = result.hasTranslation ? ` + ${result.translationLang} translation` : '';
+        const transTag = result.hasTranslation
+          ? ` + ${result.translationLang} translation`
+          : (showTranslation && result.originalLang !== 'en' && result.originalLang !== 'bn' && result.originalLang !== 'unknown'
+            ? ' (no official translation)'
+            : '');
         lastLyricMeta = {
           source: result.source,
           sourceUrl: result.sourceUrl,

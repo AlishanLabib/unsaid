@@ -380,14 +380,17 @@
     const bodyTextSample = (body.textContent || '').slice(0, 400);
     const originalIsBangla = isBanglaLanguage(rootLang, bodyTextSample);
 
-    // Extract official embedded English translation (skipped when disabled, English, or Bangla)
+    // Extract official embedded English translation (skipped only when disabled or Bangla).
+    // Do NOT gate on !rootLang.startsWith('en') because some non-English TTML files on
+    // lrc.red carry a mislabeled xml:lang="en" root attribute while still including real
+    // <translation xml:lang="en-US"> subtitles.
     const translationMap = new Map();
     let translationLang = null;
-    if (includeTranslation && !originalIsBangla && !rootLang.startsWith('en')) {
+    if (includeTranslation && !originalIsBangla) {
       const translationNodes = allByLocal(doc, 'translation');
       const chosenTrans = translationNodes.find((tr) => {
         const lang = (getAttrAny(tr, ['lang']) || '').toLowerCase();
-        return lang.startsWith('en');
+        return lang === 'en' || lang.startsWith('en-') || lang.startsWith('en_');
       }) || null;
 
       if (chosenTrans) {
@@ -464,7 +467,7 @@
 
         const lineIsBangla = isBanglaLanguage(rootLang, origText);
         const transText = (!lineIsBangla && !originalIsBangla) ? (translationMap.get(key) || '') : '';
-        const hasTranslation = Boolean(transText) && !rootLang.startsWith('en') && norm(transText) !== norm(origText);
+        const hasTranslation = Boolean(transText) && norm(transText) !== norm(origText);
 
         const primaryWords = hasTranslation
           ? projectTranslationWords(transText, rawSpans.length ? rawSpans : origWords, pBegin, pEnd)
