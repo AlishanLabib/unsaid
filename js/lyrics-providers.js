@@ -777,10 +777,64 @@
   }
 
   async function fetchFromLrcRed(track, opts = {}) {
-    if (!track.isrc) throw new Error('No ISRC');
-    const url = `https://lrc.red/s/${encodeURIComponent(track.isrc)}.ttml`;
-    const xml = await fetchTextWithTimeout(url);
-    return parseTTML(xml, track, PROVIDERS.LRC_RED, url, opts);
+    if (track.isrc) {
+      const url = `https://lrc.red/s/${encodeURIComponent(track.isrc)}.ttml`;
+      const xml = await fetchTextWithTimeout(url);
+      if (xml.includes('<tt')) {
+        return parseTTML(xml, track, PROVIDERS.LRC_RED, url, opts);
+      }
+    }
+
+    // Fallback: direct lrc.red search.json (exact ISRC + TTML lookup without relying solely on BiniLyrics)
+    const coreTitle = stripDecorations(track.title);
+    const primaryArtist = primaryArtistOf(track.artists);
+    const q = `${coreTitle} ${primaryArtist}`.trim();
+    if (!q) throw new Error('No query for lrc.red');
+
+    const searchUrl = `https://lrc.red/search.json?q=${encodeURIComponent(q)}`;
+    const raw = await fetchTextWithTimeout(searchUrl, 7000);
+    if (raw.trim().startsWith('<')) throw new Error('lrc.red blocked by challenge');
+    const data = JSON.parse(raw);
+    const hits = Array.isArray(data.hits) ? data.hits : [];
+    if (!hits.length) throw new Error('No lrc.red matches');
+
+    const scored = hits
+      .filter((h) => h && h.isrc)
+      .map((h) => {
+        const verdict = scoreLyricCandidate({
+          title: h.title,
+          artist: h.artist,
+          durationSec: h.duration,
+          isrc: h.isrc,
+        }, track);
+        return { h, verdict };
+      })
+      .filter((x) => x.verdict.ok)
+      .sort((a, b) => b.verdict.score - a.verdict.score);
+
+    const best = scored[0] ? scored[0].h : null;
+    if (!best) throw new Error('No accurate lrc.red match');
+
+    const ttmlUrl = `https://lrc.red/s/${encodeURIComponent(best.isrc)}.ttml`;
+    const xml = await fetchTextWithTimeout(ttmlUrl, 7000);
+    if (!xml.includes('<tt')) throw new Error('lrc.red TTML unavailable');
+    const parsed = parseTTML(xml, track, PROVIDERS.LRC_RED, ttmlUrl, opts);
+
+    // Enrich originalLang from lrc.red .json when TTML root xml:lang is mislabeled
+    try {
+      const metaRaw = await fetchTextWithTimeout(`https://lrc.red/s/${encodeURIComponent(best.isrc)}.json`, 4500);
+      if (!metaRaw.trim().startsWith('<')) {
+        const metaJson = JSON.parse(metaRaw);
+        if (metaJson.language) {
+          parsed.originalLang = isBanglaLanguage(metaJson.language, '') ? 'bn' : String(metaJson.language).toLowerCase();
+        }
+        if ((!parsed.songwriters || !parsed.songwriters.length) && Array.isArray(metaJson.songwriters)) {
+          parsed.songwriters = metaJson.songwriters;
+        }
+      }
+    } catch (_) {}
+
+    return parsed;
   }
 
   async function fetchFromBiniLyrics(track, opts = {}) {
@@ -971,6 +1025,121 @@
    * Ties break in favor of official TTML sources (and embedded translations for
    * non-English, non-Bangla tracks).
    */
+  async function translateBatchToEnglish(linesText) {
+    const q = linesText.join('\n');
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(q)}`;
+    const raw = await fetchTextWithTimeout(url, 7000);
+    if (raw.trim().startsWith('<')) throw new Error('Translate returned HTML');
+    const data = JSON.parse(raw);
+    const detected = String((data && data[2]) || '').toLowerCase();
+    const merged = Array.isArray(data && data[0]) ? data[0].map((seg) => (seg && seg[0]) || '').join('') : '';
+    const out = merged.split('\n').map((s) => s.trim());
+    return { detected, out };
+  }
+
+  /**
+   * When "Translate with lyrics" is ON and the selected lyric source has no
+   * official embedded <translation>, automatically translates non-English,
+   * non-Bangla lyrics into English while projecting onto the exact original
+   * word-by-word vocal timing curve.
+   */
+  async function attachAutoTranslation(result) {
+    if (!result || !Array.isArray(result.lines) || !result.lines.length) return result;
+    if (result.hasTranslation) return result;
+
+    const sample = result.lines
+      .filter((l) => !l.isVocalise && l.text && l.text.trim().length > 2)
+      .slice(0, 12)
+      .map((l) => l.text.trim())
+      .join(' ');
+
+    if (!sample) return result;
+    if (isBanglaLanguage(result.originalLang, sample)) return result;
+
+    // Group non-vocalise lines into safe URL-length batches (~1100 chars each)
+    const eligible = result.lines
+      .map((line, idx) => ({ idx, text: String(line.text || '').trim(), skip: Boolean(line.isVocalise) || !String(line.text || '').trim() }))
+      .filter((item) => !item.skip);
+
+    if (!eligible.length) return result;
+
+    const batches = [];
+    let cur = [];
+    let curLen = 0;
+    for (const item of eligible) {
+      const addLen = encodeURIComponent(item.text).length + 3;
+      if (cur.length && curLen + addLen > 1400) {
+        batches.push(cur);
+        cur = [];
+        curLen = 0;
+      }
+      cur.push(item);
+      curLen += addLen;
+    }
+    if (cur.length) batches.push(cur);
+
+    try {
+      const firstBatch = await translateBatchToEnglish(batches[0].map((b) => b.text));
+      const detected = firstBatch.detected || result.originalLang || '';
+
+      // Respect original-only rule for English and Bangla tracks!
+      if (!detected || detected === 'en' || detected.startsWith('en-') || isBanglaLanguage(detected, sample)) {
+        if (detected) result.originalLang = isBanglaLanguage(detected, sample) ? 'bn' : detected;
+        return result;
+      }
+
+      const translationsByIdx = new Map();
+      if (firstBatch.out.length === batches[0].length) {
+        batches[0].forEach((b, i) => translationsByIdx.set(b.idx, firstBatch.out[i]));
+      } else {
+        return result;
+      }
+
+      const rest = await Promise.all(
+        batches.slice(1).map((batch) =>
+          translateBatchToEnglish(batch.map((b) => b.text))
+            .then((res) => ({ batch, res }))
+            .catch(() => ({ batch, res: null }))
+        )
+      );
+      for (const { batch, res } of rest) {
+        if (res && res.out.length === batch.length) {
+          batch.forEach((b, i) => translationsByIdx.set(b.idx, res.out[i]));
+        }
+      }
+
+      let attachedCount = 0;
+      result.lines.forEach((line, idx) => {
+        const translated = translationsByIdx.get(idx);
+        if (!translated || norm(translated) === norm(line.text)) return;
+
+        const origText = line.text;
+        const origWords = Array.isArray(line.words) ? line.words : [];
+        line.esText = origText;
+        line.esWords = origWords;
+        line.text = translated;
+        line.words = projectTranslationWords(
+          translated,
+          origWords.length ? origWords : null,
+          line.start,
+          line.end
+        );
+        attachedCount += 1;
+      });
+
+      if (attachedCount > 0) {
+        result.originalLang = detected;
+        result.translationLang = 'en';
+        result.translationSource = 'auto';
+        result.hasTranslation = true;
+      }
+    } catch (_) {
+      // Keep original lyrics silently if translation endpoint is unavailable
+    }
+
+    return result;
+  }
+
   async function fetchLiveLyrics(track, opts = {}) {
     const includeTranslation = opts.includeTranslation !== false;
     const tasks = [
@@ -1004,7 +1173,11 @@
     }
 
     candidates.sort((a, b) => b.rank - a.rank);
-    return candidates[0].item;
+    const best = candidates[0].item;
+    if (includeTranslation && !best.hasTranslation) {
+      await attachAutoTranslation(best);
+    }
+    return best;
   }
 
   function formatTrackResult(r) {

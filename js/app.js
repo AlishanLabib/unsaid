@@ -1225,7 +1225,7 @@
             ? 'line-synced'
             : 'plain text';
         const transTag = result.hasTranslation
-          ? ` + ${result.translationLang} translation`
+          ? ` + ${result.translationLang}${result.translationSource === 'auto' ? ' auto' : ''} translation`
           : (showTranslation && result.originalLang !== 'en' && result.originalLang !== 'bn' && result.originalLang !== 'unknown'
             ? ' (no official translation)'
             : '');
