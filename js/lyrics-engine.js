@@ -84,8 +84,9 @@
       return { el, dots, startMs, endMs, active: false };
     }
 
-    setLines(newLines) {
+    setLines(newLines, sourceMeta = null) {
       this.lines = Array.isArray(newLines) ? newLines : [];
+      this.sourceMeta = sourceMeta || null;
       this.data.lines = this.lines;
       this.activeIndex = -1;
       this.lastFocusIndex = 0;
@@ -291,6 +292,50 @@
           wasActive: false,
         });
       });
+
+      // Subtle source attribution footer right after the last lyric line
+      if (this.sourceMeta && this.sourceMeta.source) {
+        const footer = document.createElement('div');
+        footer.className = 'lyrics-source-footer';
+
+        const metaParts = [this.sourceMeta.timingTag, (this.sourceMeta.transTag || '').replace(/^\s*\+\s*/, '').trim()].filter(Boolean);
+        const byLine = document.createElement('p');
+        byLine.className = 'lyrics-source-footer__main';
+        const prefix = document.createElement('span');
+        prefix.textContent = 'Lyrics provided by ';
+        byLine.appendChild(prefix);
+
+        if (this.sourceMeta.sourceUrl && /^https?:\/\//i.test(this.sourceMeta.sourceUrl)) {
+          const link = document.createElement('a');
+          link.href = this.sourceMeta.sourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'lyrics-source-footer__link';
+          link.textContent = this.sourceMeta.source;
+          byLine.appendChild(link);
+        } else {
+          const name = document.createElement('strong');
+          name.textContent = this.sourceMeta.source;
+          byLine.appendChild(name);
+        }
+        footer.appendChild(byLine);
+
+        if (metaParts.length) {
+          const sub = document.createElement('p');
+          sub.className = 'lyrics-source-footer__meta';
+          sub.textContent = metaParts.join(' · ');
+          footer.appendChild(sub);
+        }
+
+        if (Array.isArray(this.sourceMeta.songwriters) && this.sourceMeta.songwriters.length) {
+          const sw = document.createElement('p');
+          sw.className = 'lyrics-source-footer__writers';
+          sw.textContent = `Written by ${this.sourceMeta.songwriters.join(', ')}`;
+          footer.appendChild(sw);
+        }
+
+        this.list.appendChild(footer);
+      }
     }
 
     _measureBounds() {

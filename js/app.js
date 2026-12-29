@@ -227,21 +227,21 @@
       }
       previewBadges.innerHTML = chips.join('');
 
-      // Populate top-suggested YouTube Topic / Official Audio / Lyric Video search links
+      // Populate top-suggested YouTube links in order: Topic / Audio -> Official Audio -> Lyrics
       if (suggestWrap && cleanQ) {
         const ytSearch = (suffix) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${cleanQ} ${suffix}`.trim())}`;
         if (suggestTopicLink) suggestTopicLink.href = ytSearch('topic');
         if (suggestOfficialLink) suggestOfficialLink.href = ytSearch('official audio');
-        if (suggestLyricLink) suggestLyricLink.href = ytSearch('lyric video');
+        if (suggestLyricLink) suggestLyricLink.href = ytSearch('lyrics');
         if (suggestNote) {
           if (lastResolved.isMusicVideo) {
-            suggestNote.innerHTML = 'Music video detected — use <strong>Topic Audio</strong> or <strong>Official Audio</strong> for exact lyric sync:';
+            suggestNote.innerHTML = 'Music video detected — pick <strong>Topic / Audio</strong> first, or <strong>Lyrics</strong>, for exact sync:';
           } else if (lastResolved.isTopic) {
-            suggestNote.innerHTML = '<strong>Topic upload</strong> selected (best sync). If it blocks playback, try <strong>Official Audio</strong> or <strong>Lyric Video</strong>:';
+            suggestNote.innerHTML = '<strong>Topic / Audio</strong> selected (best sync). If blocked, try <strong>Official Audio</strong> or <strong>Lyrics</strong>:';
           } else if (!lastResolved.ytId) {
-            suggestNote.innerHTML = 'Pick the audio link below (<strong>Topic Audio</strong> recommended for best sync), then tap <strong>Swap YT link</strong>:';
+            suggestNote.innerHTML = 'Pick in order — <strong>Topic / Audio</strong> first (best sync), then <strong>Official Audio</strong> or <strong>Lyrics</strong>:';
           } else {
-            suggestNote.innerHTML = 'Need better sync or hit a block? Try <strong>Topic Audio</strong>, <strong>Official Audio</strong>, or <strong>Lyric Video</strong>:';
+            suggestNote.innerHTML = 'Need better sync or hit a block? Try <strong>Topic / Audio</strong>, <strong>Official Audio</strong>, or <strong>Lyrics</strong>:';
           }
         }
         suggestWrap.hidden = false;
@@ -1205,20 +1205,6 @@
         if (Array.isArray(result.songwriters) && result.songwriters.length) {
           track.songwriters = result.songwriters;
         }
-        renderChapters();
-        lyrics.setLines(result.lines);
-        buildSharePicker();
-
-        btnToggleShareEs.hidden = !result.hasTranslation;
-        shareIncludeEs = Boolean(result.hasTranslation);
-
-        const discovered = [...new Set(result.lines.map((l) => l.singerName).filter((n) => n && n !== 'Together' && n !== 'Instrumental' && n !== 'Lead' && n !== 'Feature'))];
-        if (discovered.length) {
-          uniqueSingers = discovered;
-          signatures?.preload(discovered);
-          signatures?.show(discovered[0]);
-        }
-
         const timingTag = result.timing === 'word'
           ? 'word-timed'
           : result.timing === 'line'
@@ -1234,7 +1220,22 @@
           sourceUrl: result.sourceUrl,
           timingTag,
           transTag,
+          songwriters: Array.isArray(result.songwriters) ? result.songwriters : [],
         };
+        renderChapters();
+        lyrics.setLines(result.lines, lastLyricMeta);
+        buildSharePicker();
+
+        btnToggleShareEs.hidden = !result.hasTranslation;
+        shareIncludeEs = Boolean(result.hasTranslation);
+
+        const discovered = [...new Set(result.lines.map((l) => l.singerName).filter((n) => n && n !== 'Together' && n !== 'Instrumental' && n !== 'Lead' && n !== 'Feature'))];
+        if (discovered.length) {
+          uniqueSingers = discovered;
+          signatures?.preload(discovered);
+          signatures?.show(discovered[0]);
+        }
+
         hydrateTrackUI(track, lastLyricMeta);
       })
       .catch(() => {
