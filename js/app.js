@@ -300,6 +300,27 @@
         });
       });
       resultsWrap.hidden = false;
+      resultsList.scrollTop = 0;
+    }
+
+    function parseUnsaidShareUrl(raw) {
+      if (!/^https?:\/\//i.test(raw) || /youtube\.com|youtu\.be/i.test(raw)) return null;
+      try {
+        const u = new URL(raw);
+        const q = (u.searchParams.get('q') || '').trim();
+        const yt = (u.searchParams.get('yt') || u.searchParams.get('v') || '').trim();
+        if (!q && !yt) return null;
+        return {
+          q,
+          yt,
+          yt2: (u.searchParams.get('yt2') || '').trim(),
+          sp: (u.searchParams.get('sp') || '').trim(),
+          isrc: (u.searchParams.get('isrc') || '').trim(),
+          gloss: (u.searchParams.get('gloss') || '').trim(),
+        };
+      } catch (_) {
+        return null;
+      }
     }
 
     [advGloss, advSpotify, advYtOverride, advYtBackup, advIsrc].forEach((el) => {
@@ -320,14 +341,23 @@
 
       try {
         const LP = window.LyricsProviders;
-        const ytId = LP.extractYouTubeId(raw);
-        let searchQuery = raw;
+        const parsedShare = parseUnsaidShareUrl(raw);
+        let ytId = parsedShare ? (LP.extractYouTubeId(parsedShare.yt) || parsedShare.yt) : LP.extractYouTubeId(raw);
+        let searchQuery = parsedShare ? (parsedShare.q || '') : raw;
         let isTopic = false;
         let isMusicVideo = false;
 
+        if (parsedShare) {
+          if (parsedShare.yt && advYtOverride) advYtOverride.value = parsedShare.yt;
+          if (parsedShare.yt2 && advYtBackup) advYtBackup.value = parsedShare.yt2;
+          if (parsedShare.sp && advSpotify) advSpotify.value = parsedShare.sp;
+          if (parsedShare.isrc && advIsrc) advIsrc.value = parsedShare.isrc;
+          if (parsedShare.gloss && advGloss) advGloss.value = parsedShare.gloss;
+        }
+
         if (ytId) {
           const ytInfo = await LP.resolveYouTubeTitle(ytId);
-          if (ytInfo && ytInfo.query) {
+          if (!searchQuery && ytInfo && ytInfo.query) {
             searchQuery = ytInfo.query;
           }
           if (ytInfo) {
@@ -336,6 +366,7 @@
           }
         }
 
+        searchQuery = LP.stripDecorations ? LP.stripDecorations(searchQuery) : searchQuery;
         const list = searchQuery ? await LP.searchTracks(searchQuery, { limit: 6 }) : [];
         if (!list.length && !ytId) {
           showToast('Could not find that song — try "Title Artist" or paste a YouTube link');

@@ -744,6 +744,13 @@ body.is-playing .motion-chip {
    Page Mode Switching (Creator Homepage `/` vs Song Player `/?q=...&yt=...`)
    ========================================================================== */
 
+html:has(body[data-page="home"]),
+body[data-page="home"] {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: auto;
+}
+
 body[data-page="home"] .player-only,
 body[data-page="home"] #playerStage {
   display: none !important;
@@ -761,28 +768,35 @@ body[data-page="home"] .topbar__actions {
 }
 
 /* ==========================================================================
-   Creator Homepage — Sleek Link Generator
+   Creator Homepage — Sleek Link Generator (always scrollable!)
    ========================================================================== */
 
 .creator-home {
   position: relative;
   z-index: 10;
+  height: 100dvh;
   min-height: 100dvh;
   width: 100%;
-  padding: calc(74px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  padding: calc(70px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom));
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+  scroll-padding-bottom: 40px;
 }
 
 .creator-shell {
   width: 100%;
   max-width: 620px;
+  margin: auto 0;
+  padding-bottom: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .creator-hero {
@@ -1026,8 +1040,10 @@ body[data-page="home"] .topbar__actions {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 248px;
+  max-height: 196px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding-right: 2px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
@@ -1325,7 +1341,11 @@ body[data-page="home"] .topbar__actions {
 @media (max-width: 640px) {
   .creator-home {
     align-items: flex-start;
-    padding-top: calc(76px + env(safe-area-inset-top));
+    padding-top: calc(68px + env(safe-area-inset-top));
+    padding-bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  .creator-shell {
+    margin: 0;
   }
   .creator-card {
     padding: 18px;

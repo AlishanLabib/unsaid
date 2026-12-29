@@ -826,6 +826,7 @@
       (durSec ? `&duration=${durSec}` : '');
 
     const raw = await fetchTextWithTimeout(url);
+    if (raw.trim().startsWith('<')) throw new Error('LyricsPlus returned HTML');
     const json = JSON.parse(raw);
     const meta = json && json.metadata ? json.metadata : {};
 
@@ -882,6 +883,7 @@
     for (const url of urls) {
       try {
         const raw = await fetchTextWithTimeout(url, 6500);
+        if (raw.trim().startsWith('<')) continue;
         const json = JSON.parse(raw);
         if (!json || !json.success || !json.data || !json.data.lyrics) continue;
         const { lyrics, format, syncType, title, artist, duration } = json.data;
@@ -1124,7 +1126,10 @@
     const rawQ = String(query || '').trim();
     if (!rawQ) return [];
 
-    // Strip featuring/mix clutter when searching iTunes so the original rises up!
+    // When a bare URL was somehow passed into searchTracks, reject junk matches
+    if (/^https?:\/\//i.test(rawQ)) return [];
+
+    // Strip featuring/mix/prefix clutter when searching iTunes so the original rises up!
     const cleanedQ = stripDecorations(rawQ);
     const expectedDur = Number(opts.expectedDurationSec || 0);
     const maxResults = Number(opts.limit || 6);
