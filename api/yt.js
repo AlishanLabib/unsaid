@@ -103,27 +103,36 @@ module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     try {
       const targetDur = Number((req.query && req.query.dur) || 0) || 0;
-      const [topicList, lyricsList] = await Promise.all([
+      const artistNorm = String((req.query && req.query.artist) || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const artistToks = artistNorm.split(' ').filter((t) => t.length >= 2);
+
+      const [topicList, audioList, lyricsList] = await Promise.all([
         searchYouTubeRaw(`${rawQuery} topic`).catch(() => []),
+        searchYouTubeRaw(`${rawQuery} official audio`).catch(() => []),
         searchYouTubeRaw(`${rawQuery} lyrics`).catch(() => []),
       ]);
 
       const seen = new Set();
       const merged = [];
-      for (const item of [...topicList, ...lyricsList]) {
+      for (const item of [...topicList, ...audioList, ...lyricsList]) {
         if (seen.has(item.id)) continue;
         seen.add(item.id);
+        const hay = `${item.title} ${item.channel}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+        const artistHit = !artistToks.length || artistToks.some((tok) => hay.includes(tok));
+        // Penalize random cover "- Topic" channels (e.g. "Lilly Oxford - Topic" for Sia)
+        const coverPenalty = (item.kind === 'topic' && artistToks.length && !artistHit) ? 400 : (!artistHit ? 180 : 0);
         const durPenalty = targetDur && item.durationSec
           ? Math.min(40, Math.abs(item.durationSec - targetDur))
           : 0;
         merged.push(Object.assign({}, item, {
-          _score: item.rank * 100 + durPenalty,
+          _artistHit: artistHit,
+          _score: item.rank * 100 + coverPenalty + durPenalty,
         }));
       }
 
       merged.sort((a, b) => a._score - b._score);
 
-      // Guarantee balanced ordered picks: best Topic/Audio, best Official Audio, best Lyrics
+      // Guarantee balanced ordered picks: real-artist Topic/Audio -> Official Audio -> Lyrics
       const picked = [];
       const used = new Set();
       const takeBest = (predicate) => {
@@ -134,23 +143,22 @@ module.exports = async function handler(req, res) {
         }
       };
 
-      takeBest((x) => x.kind === 'topic');
-      takeBest((x) => x.kind === 'audio' && /official\s*audio/i.test(x.title));
-      takeBest((x) => x.kind === 'audio');
-      takeBest((x) => x.kind === 'lyrics');
+      takeBest((x) => x.kind === 'topic' && x._artistHit);
+      takeBest((x) => x.kind === 'audio' && /official\s*audio/i.test(x.title) && x._artistHit);
+      takeBest((x) => x.kind === 'audio' && x._artistHit);
+      takeBest((x) => x.kind === 'lyrics' && x._artistHit);
 
-      // Fill up to 5 suggestions keeping the strict rank order
       for (const item of merged) {
         if (picked.length >= 5) break;
-        if (!used.has(item.id)) {
+        if (!used.has(item.id) && (item._artistHit || picked.length < 3)) {
           used.add(item.id);
           picked.push(item);
         }
       }
 
-      // Final display sort: topic -> audio -> lyrics -> video
-      picked.sort((a, b) => a.rank - b.rank || a._score - b._score);
-      const clean = picked.map(({ _score, ...rest }) => rest);
+      // Final display sort: topic -> audio -> lyrics -> video (keeping cover penalties last)
+      picked.sort((a, b) => (a._artistHit === b._artistHit ? 0 : a._artistHit ? -1 : 1) || a.rank - b.rank || a._score - b._score);
+      const clean = picked.map(({ _score, _artistHit, ...rest }) => rest);
 
       return res.status(200).json({ ok: true, results: clean });
     } catch (_) {

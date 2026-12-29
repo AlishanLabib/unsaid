@@ -137,12 +137,12 @@
     let lastCandidates = [];
     let ytSuggestToken = 0;
 
-    async function loadYouTubeSuggestions(searchText, durSec, activeYtId) {
+    async function loadYouTubeSuggestions(searchText, artistName, durSec, activeYtId) {
       if (!ytListEl || !searchText) return;
       const token = ++ytSuggestToken;
       ytListEl.innerHTML = '<div class="creator-yt-loading">Finding Topic / Audio &amp; Lyrics on YouTube…</div>';
       try {
-        const url = `/api/yt?q=${encodeURIComponent(searchText)}${durSec ? `&dur=${Math.round(durSec)}` : ''}`;
+        const url = `/api/yt?q=${encodeURIComponent(searchText)}${artistName ? `&artist=${encodeURIComponent(artistName)}` : ''}${durSec ? `&dur=${Math.round(durSec)}` : ''}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -296,7 +296,7 @@
             : 'Suggested YouTube audio (Topic / Audio → Official Audio → Lyrics)';
         }
         suggestWrap.hidden = false;
-        loadYouTubeSuggestions(cleanQ, meta?.durationMs ? meta.durationMs / 1000 : 0, lastResolved.ytId);
+        loadYouTubeSuggestions(cleanQ, primaryArtist, meta?.durationMs ? meta.durationMs / 1000 : 0, lastResolved.ytId);
       }
 
       preview.hidden = false;
