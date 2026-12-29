@@ -42,6 +42,7 @@
 
       this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.activeIndex = -1;
+      this.activeIndices = [];
       this.lastFocusIndex = 0;
       this.lastTimeMs = 0;
       this.lastSinger = 'v1000';
@@ -89,6 +90,7 @@
       this.sourceMeta = sourceMeta || null;
       this.data.lines = this.lines;
       this.activeIndex = -1;
+      this.activeIndices = [];
       this.lastFocusIndex = 0;
       this._needsInstantSnap = true;
       this.lineNodes = [];
@@ -230,7 +232,33 @@
 
         lineEl.appendChild(wordsWrap);
 
-        // 2. Secondary smaller original Spanish word-by-word row
+        // 2. Simultaneous background / dual vocal row (Apple Music x-bg, e.g. ad-libs / counter-vocals)
+        const bgRefs = [];
+        if (Array.isArray(line.bgWords) && line.bgWords.length > 0) {
+          const bgWrap = document.createElement('div');
+          bgWrap.className = 'lyric-line__bg';
+          line.bgWords.forEach((bw) => {
+            const span = document.createElement('span');
+            span.className = 'word-bg';
+            span.textContent = bw.text;
+            span.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              this.cb.onSeekMs?.(bw.start, { autoPlay: true });
+              this.resumeFollow();
+            });
+            bgWrap.appendChild(span);
+            bgRefs.push({
+              el: span,
+              start: bw.start,
+              end: bw.end,
+              dur: Math.max(40, bw.end - bw.start),
+              lastP: -1,
+            });
+          });
+          lineEl.appendChild(bgWrap);
+        }
+
+        // 3. Secondary smaller original-language word-by-word row (when translated)
         const esRefs = [];
         if (Array.isArray(line.esWords) && line.esWords.length > 0 && !line.isVocalise) {
           const esWrap = document.createElement('div');
@@ -288,6 +316,7 @@
           el: lineEl,
           line,
           words: wordRefs,
+          bgWords: bgRefs,
           esWords: esRefs,
           wasActive: false,
         });
@@ -528,26 +557,34 @@
         }
       }
 
-      // 2. Find currently active line
-      let activeIdx = -1;
+      // 2. Find ALL currently active lines (supports simultaneous overlapping duet / dual vocals!)
+      const activeIdxs = [];
       for (let i = 0; i < this.lines.length; i++) {
         const ln = this.lines[i];
         const nextStart = i + 1 < this.lines.length ? this.lines[i + 1].start : this.data.track.durationMs;
-        const holdEnd = Math.min(ln.end + 420, nextStart - 40);
+        // Allow genuine time overlaps to stay active together; otherwise hold briefly through breaths
+        const overlapsNext = nextStart < ln.end - 60;
+        const holdEnd = overlapsNext
+          ? ln.end + 260
+          : Math.min(ln.end + 420, Math.max(ln.end + 120, nextStart - 40));
         if (timeMs >= ln.start - 90 && timeMs < holdEnd) {
-          activeIdx = i;
-          break;
+          activeIdxs.push(i);
         }
       }
+      const primaryIdx = activeIdxs.length ? activeIdxs[activeIdxs.length - 1] : -1;
+      const activeKey = activeIdxs.join(',');
+      const prevKey = (this.activeIndices || []).join(',');
 
-      // 3. Apply optical depth classes & update smooth scroll target when line changes
-      if (activeIdx !== this.activeIndex || anyInterludeChanged || this._needsInstantSnap) {
-        const changedLine = activeIdx !== this.activeIndex;
+      // 3. Apply optical depth classes & update smooth scroll target when active set changes
+      if (activeKey !== prevKey || anyInterludeChanged || this._needsInstantSnap) {
+        const changedLine = primaryIdx !== this.activeIndex;
         const snap = this._needsInstantSnap;
         this._needsInstantSnap = false;
-        this.activeIndex = activeIdx;
+        this.activeIndices = activeIdxs;
+        this.activeIndex = primaryIdx;
+        const activeSet = new Set(activeIdxs);
 
-        let focusRef = activeIdx;
+        let focusRef = primaryIdx;
         if (focusRef < 0) {
           focusRef = this.lines.findIndex((l) => l.start > timeMs);
           if (focusRef < 0) focusRef = this.lines.length - 1;
@@ -556,7 +593,7 @@
 
         for (let i = 0; i < this.lineNodes.length; i++) {
           const node = this.lineNodes[i];
-          const isActive = i === activeIdx;
+          const isActive = activeSet.has(i);
           const isPast = timeMs >= node.line.end + 360 && !isActive;
           const dist = Math.abs(i - focusRef);
 
@@ -568,6 +605,7 @@
 
           if (!isActive && node.wasActive) {
             node.words.forEach((w) => (isPast ? this._completeWord(w) : this._resetWord(w)));
+            node.bgWords.forEach((bw) => this._setEsWord(bw, isPast ? 1 : 0));
             node.esWords.forEach((ew) => this._setEsWord(ew, isPast ? 1 : 0));
           }
           node.wasActive = isActive;
@@ -579,13 +617,13 @@
           sec.el.classList.toggle('is-active', timeMs >= sec.start - 100 && timeMs < nextStart);
         }
 
-        const singer = activeIdx >= 0 ? this.lines[activeIdx].singer : (this.lines[focusRef]?.singer || 'v1000');
-        const singerName = activeIdx >= 0 ? this.lines[activeIdx].singerName : 'Instrumental';
+        const singer = primaryIdx >= 0 ? this.lines[primaryIdx].singer : (this.lines[focusRef]?.singer || 'v1000');
+        const singerName = primaryIdx >= 0 ? this.lines[primaryIdx].singerName : 'Instrumental';
         if (changedLine || singer !== this.lastSinger) {
           this.lastSinger = singer;
           this.cb.onActiveChange?.({
-            line: activeIdx >= 0 ? this.lines[activeIdx] : null,
-            index: activeIdx,
+            line: primaryIdx >= 0 ? this.lines[primaryIdx] : null,
+            index: primaryIdx,
             singer,
             singerName,
           });
@@ -610,11 +648,11 @@
         }
       }
 
-      // 5. Update active line's English + original Spanish word-by-word sweeps
-      if (activeIdx >= 0) {
-        const node = this.lineNodes[activeIdx];
+      // 5. Update EVERY active line's main, background (x-bg), and original-language word sweeps simultaneously
+      for (let ai = 0; ai < activeIdxs.length; ai++) {
+        const node = this.lineNodes[activeIdxs[ai]];
 
-        // Primary English words
+        // Primary words
         for (let wi = 0; wi < node.words.length; wi++) {
           const w = node.words[wi];
           if (timeMs < w.start) {
@@ -690,7 +728,15 @@
           }
         }
 
-        // Smaller original Spanish words underneath
+        // Simultaneous background / dual vocal words (x-bg)
+        for (let bi = 0; bi < node.bgWords.length; bi++) {
+          const bw = node.bgWords[bi];
+          if (timeMs < bw.start) this._setEsWord(bw, 0);
+          else if (timeMs >= bw.end) this._setEsWord(bw, 1);
+          else this._setEsWord(bw, clamp01((timeMs - bw.start) / bw.dur));
+        }
+
+        // Smaller original-language words underneath (when translated)
         for (let ei = 0; ei < node.esWords.length; ei++) {
           const ew = node.esWords[ei];
           if (timeMs < ew.start) this._setEsWord(ew, 0);

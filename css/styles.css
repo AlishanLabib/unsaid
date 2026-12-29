@@ -2508,7 +2508,68 @@ body[data-view="focus"] .lyric-line__words {
   color: rgba(255, 255, 255, 0.62);
 }
 
-/* Secondary smaller original Spanish word-by-word line */
+/* Simultaneous background / dual vocal row (Apple Music x-bg style) */
+.lyric-line__bg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 0.26em;
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(14.5px, 1.45vw, 20px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  opacity: 0.54;
+  width: 100%;
+  transition: opacity 0.48s var(--ease-smooth);
+}
+
+/* Opposite-side alignment just like Apple Music duet/ad-lib vocals */
+.lyric-line[data-singer="v1"] .lyric-line__bg {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.lyric-line[data-singer="v2"] .lyric-line__bg {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.lyric-line.is-active .lyric-line__bg {
+  opacity: 0.9;
+}
+
+body[data-view="focus"] .lyric-line__bg {
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+.word-bg {
+  --p: 0;
+  display: inline-block;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.92) calc(var(--p) * 128% - 26%),
+    rgba(255, 255, 255, 0.32) calc(var(--p) * 128%),
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  will-change: background-image;
+}
+
+.lyric-line:not(.is-active) .word-bg {
+  background-image: none;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.lyric-line.is-past .word-bg {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+/* Secondary smaller original-language word-by-word line */
 .lyric-line__es {
   display: flex;
   flex-wrap: wrap;
@@ -3539,6 +3600,11 @@ kbd {
   .lyric-line__words {
     font-size: clamp(19.5px, 5.2vw, 25px);
     line-height: 1.15;
+  }
+
+  .lyric-line__bg {
+    font-size: clamp(13px, 3.4vw, 15.5px);
+    margin-top: 4px;
   }
 
   .lyric-line__es {

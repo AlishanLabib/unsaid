@@ -433,28 +433,47 @@
 
         const rawSpans = [];
         const mergedWords = [];
+        const bgSpans = [];
+        const mergedBgWords = [];
+
+        const appendSpanInto = (el, nextSibling, targetSpans, targetWords) => {
+          const txt = el.textContent || '';
+          const s = parseTimestampMs(getAttrAny(el, ['begin']));
+          const e = parseTimestampMs(getAttrAny(el, ['end']));
+          if (!txt.trim()) return;
+          sawWordSpans = true;
+          targetSpans.push({ text: txt, start: s, end: e });
+
+          const hasTrailingSpace = !nextSibling || (nextSibling.nodeType === 3 && /\s/.test(nextSibling.nodeValue || ''));
+          const prev = targetWords[targetWords.length - 1];
+          if (prev && !prev._closed) {
+            prev.text += txt;
+            prev.end = e;
+            prev._closed = hasTrailingSpace;
+          } else {
+            targetWords.push({ text: txt, start: s, end: e, _closed: hasTrailingSpace });
+          }
+        };
+
         for (let i = 0; i < p.childNodes.length; i++) {
           const node = p.childNodes[i];
           if (node.nodeType === 1 && (node.localName === 'span' || node.nodeName.split(':').pop() === 'span')) {
             const role = (getAttrAny(node, ['role']) || '').toLowerCase();
-            if (role === 'x-bg') continue;
-            const txt = node.textContent || '';
-            const s = parseTimestampMs(getAttrAny(node, ['begin']));
-            const e = parseTimestampMs(getAttrAny(node, ['end']));
-            if (!txt.trim()) continue;
-            sawWordSpans = true;
-            rawSpans.push({ text: txt, start: s, end: e });
-
-            const nextNode = node.nextSibling;
-            const hasTrailingSpace = !nextNode || (nextNode.nodeType === 3 && /\s/.test(nextNode.nodeValue || ''));
-            const prev = mergedWords[mergedWords.length - 1];
-            if (prev && !prev._closed) {
-              prev.text += txt;
-              prev.end = e;
-              prev._closed = hasTrailingSpace;
-            } else {
-              mergedWords.push({ text: txt, start: s, end: e, _closed: hasTrailingSpace });
+            if (role === 'x-bg') {
+              const innerSpans = childrenByLocal(node, 'span');
+              if (innerSpans.length) {
+                for (let j = 0; j < node.childNodes.length; j++) {
+                  const child = node.childNodes[j];
+                  if (child.nodeType === 1 && (child.localName === 'span' || child.nodeName.split(':').pop() === 'span')) {
+                    appendSpanInto(child, child.nextSibling, bgSpans, mergedBgWords);
+                  }
+                }
+              } else {
+                appendSpanInto(node, node.nextSibling, bgSpans, mergedBgWords);
+              }
+              continue;
             }
+            appendSpanInto(node, node.nextSibling, rawSpans, mergedWords);
           }
         }
 
@@ -462,25 +481,43 @@
           .map((w) => ({ text: w.text.trim(), start: w.start, end: w.end }))
           .filter((w) => w.text.length > 0);
 
-        const origText = origWords.map((w) => w.text).join(' ').trim() || (p.textContent || '').trim();
-        if (!origText) return;
+        // Clean outer Apple Music parentheses on background ad-lib vocals e.g. "(Mek ... control)"
+        let bgWords = mergedBgWords
+          .map((w) => ({ text: w.text.trim(), start: w.start, end: w.end }))
+          .filter((w) => w.text.length > 0);
+        if (bgWords.length) {
+          const firstRaw = bgWords[0].text;
+          const lastRaw = bgWords[bgWords.length - 1].text;
+          if (firstRaw.startsWith('(') && lastRaw.endsWith(')')) {
+            bgWords[0] = Object.assign({}, bgWords[0], { text: firstRaw.slice(1).trim() });
+            const li = bgWords.length - 1;
+            bgWords[li] = Object.assign({}, bgWords[li], { text: bgWords[li].text.slice(0, -1).trim() });
+            bgWords = bgWords.filter((w) => w.text.length > 0);
+          }
+        }
+        const bgText = bgWords.map((w) => w.text).join(' ').trim();
+        const bgEnd = bgWords.length ? Math.max(...bgWords.map((w) => w.end)) : 0;
 
-        const lineIsBangla = isBanglaLanguage(rootLang, origText);
+        const origText = origWords.map((w) => w.text).join(' ').trim() || (bgText ? '' : (p.textContent || '').trim());
+        if (!origText && !bgText) return;
+
+        const lineIsBangla = isBanglaLanguage(rootLang, origText || bgText);
         const transText = (!lineIsBangla && !originalIsBangla) ? (translationMap.get(key) || '') : '';
-        const hasTranslation = Boolean(transText) && norm(transText) !== norm(origText);
+        const hasTranslation = Boolean(transText) && Boolean(origText) && norm(transText) !== norm(origText);
 
         const primaryWords = hasTranslation
           ? projectTranslationWords(transText, rawSpans.length ? rawSpans : origWords, pBegin, pEnd)
-          : (origWords.length ? origWords : projectTranslationWords(origText, null, pBegin, pEnd));
+          : (origWords.length ? origWords : (origText ? projectTranslationWords(origText, null, pBegin, pEnd) : []));
 
         const primaryText = hasTranslation ? transText : origText;
-        const isVocalise = /^[\s,\-–—·…!?()oOhHuUaAeE]+$/.test(origText.replace(/[0-9]/g, 'x')) && origText.length <= 36;
+        const isVocalise = Boolean(origText) && !bgText && /^[\s,\-–—·…!?()oOhHuUaAeE]+$/.test(origText.replace(/[0-9]/g, 'x')) && origText.length <= 36;
+        const lineEnd = Math.max(pBegin + 200, pEnd, bgEnd);
 
         lines.push({
           id: key,
           index: lines.length,
           start: pBegin,
-          end: Math.max(pBegin + 200, pEnd),
+          end: lineEnd,
           singer: agent,
           singerName: singerNames[agent] || 'Artist',
           section: rawPart,
@@ -488,6 +525,8 @@
           isVocalise,
           text: primaryText,
           words: primaryWords,
+          bgText,
+          bgWords,
           esText: hasTranslation ? origText : '',
           esWords: hasTranslation ? origWords : [],
         });
@@ -570,31 +609,56 @@
             : start + 3500;
 
       const syls = Array.isArray(ln.syllabus) ? ln.syllabus : [];
-      const merged = [];
-      syls.forEach((s) => {
-        const rawTxt = s.text || '';
-        if (!rawTxt.trim()) return;
-        const st = Number(s.time || start);
-        const en = st + Number(s.duration || 120);
-        const endsSpace = /\s$/.test(rawTxt);
-        const prev = merged[merged.length - 1];
-        if (prev && !prev._closed) {
-          prev.text += rawTxt.trim();
-          prev.end = en;
-          prev._closed = endsSpace;
-        } else {
-          merged.push({ text: rawTxt.trim(), start: st, end: en, _closed: endsSpace });
-        }
-      });
+      const mergeSyllabus = (subset) => {
+        const merged = [];
+        subset.forEach((s) => {
+          const rawTxt = s.text || '';
+          if (!rawTxt.trim()) return;
+          const st = Number(s.time || start);
+          const en = st + Number(s.duration || 120);
+          const endsSpace = /\s$/.test(rawTxt);
+          const prev = merged[merged.length - 1];
+          if (prev && !prev._closed) {
+            prev.text += rawTxt.trim();
+            prev.end = en;
+            prev._closed = endsSpace;
+          } else {
+            merged.push({ text: rawTxt.trim(), start: st, end: en, _closed: endsSpace });
+          }
+        });
+        return merged.filter((w) => w.text).map((w) => ({ text: w.text, start: w.start, end: w.end }));
+      };
 
-      const words = merged.filter((w) => w.text).map((w) => ({ text: w.text, start: w.start, end: w.end }));
-      const text = String(ln.text || '').trim() || words.map((w) => w.text).join(' ');
+      const mainSyls = syls.filter((s) => !s || !s.isBackground);
+      const bgSyls = syls.filter((s) => s && s.isBackground);
+
+      const words = mergeSyllabus(mainSyls);
+      let bgWords = mergeSyllabus(bgSyls);
+
+      // Strip outer Apple Music parentheses from background vocal ad-lib group
+      if (bgWords.length) {
+        const firstRaw = bgWords[0].text;
+        const lastRaw = bgWords[bgWords.length - 1].text;
+        if (firstRaw.startsWith('(') && lastRaw.endsWith(')')) {
+          bgWords[0] = Object.assign({}, bgWords[0], { text: firstRaw.slice(1).trim() });
+          const li = bgWords.length - 1;
+          bgWords[li] = Object.assign({}, bgWords[li], { text: bgWords[li].text.slice(0, -1).trim() });
+          bgWords = bgWords.filter((w) => w.text.length > 0);
+        }
+      }
+
+      const bgText = bgWords.map((w) => w.text).join(' ').trim();
+      const text = (bgWords.length && words.length)
+        ? words.map((w) => w.text).join(' ').trim()
+        : (String(ln.text || '').trim() || words.map((w) => w.text).join(' '));
+      const allEnds = [...words, ...bgWords].map((w) => w.end).filter(Boolean);
+      const lineEnd = Math.max(start + 200, end, allEnds.length ? Math.max(...allEnds) : 0);
 
       return {
         id: `L${idx + 1}`,
         index: idx,
         start,
-        end: Math.max(start + 200, end),
+        end: lineEnd,
         singer,
         singerName: singerNames[singer] || 'Artist',
         section,
@@ -603,7 +667,9 @@
         text,
         words: (timing === 'word' && words.length)
           ? words
-          : projectTranslationWords(text, null, start, Math.max(start + 200, end)),
+          : projectTranslationWords(text, null, start, lineEnd),
+        bgText,
+        bgWords,
         esText: '',
         esWords: [],
       };
