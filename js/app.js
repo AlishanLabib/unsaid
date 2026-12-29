@@ -13,6 +13,8 @@
   const queryParam = (urlParams.get('q') || '').trim();
   const customYtRaw = (urlParams.get('yt') || urlParams.get('v') || '').trim();
   const customYt = window.LyricsProviders?.extractYouTubeId(customYtRaw) || customYtRaw;
+  const customYt2Raw = (urlParams.get('yt2') || '').trim();
+  const customYt2 = window.LyricsProviders?.extractYouTubeId(customYt2Raw) || customYt2Raw;
   const customSpRaw = (urlParams.get('sp') || '').trim();
   const customSp = window.LyricsProviders?.extractSpotifyId(customSpRaw) || customSpRaw;
   const customIsrc = (urlParams.get('isrc') || '').trim();
@@ -103,6 +105,7 @@
     const advGloss = document.getElementById('advGloss');
     const advSpotify = document.getElementById('advSpotify');
     const advYtOverride = document.getElementById('advYtOverride');
+    const advYtBackup = document.getElementById('advYtBackup');
     const advIsrc = document.getElementById('advIsrc');
 
     const preview = document.getElementById('creatorPreview');
@@ -140,6 +143,8 @@
       if (lastResolved.query) params.set('q', lastResolved.query);
       const ytVal = window.LyricsProviders.extractYouTubeId(advYtOverride.value) || lastResolved.ytId;
       if (ytVal) params.set('yt', ytVal);
+      const yt2Val = window.LyricsProviders.extractYouTubeId(advYtBackup?.value || '');
+      if (yt2Val && yt2Val !== ytVal) params.set('yt2', yt2Val);
       if (lastResolved.meta?.collectionId) params.set('albumId', String(lastResolved.meta.collectionId));
       if (lastResolved.meta?.storefront) params.set('sf', lastResolved.meta.storefront);
       if (lastResolved.meta?.durationMs) params.set('dur', String(Math.round(lastResolved.meta.durationMs / 1000)));
@@ -170,6 +175,7 @@
       lastResolved = {
         query: cleanQ,
         ytId: ytId || (lastResolved && lastResolved.ytId) || '',
+        isTopic: Boolean(lastResolved && lastResolved.isTopic),
         meta,
       };
 
@@ -189,7 +195,15 @@
       if (meta?.isVariant && meta.variantLabel) {
         chips.push(`<span class="creator-chip creator-chip--warn">${escapeHtml(meta.variantLabel)}</span>`);
       }
-      if (lastResolved.ytId) chips.push('<span class="creator-chip creator-chip--live">YT Audio</span>');
+      if (lastResolved.ytId) {
+        chips.push('<span class="creator-chip creator-chip--live">YouTube Audio</span>');
+        if (lastResolved.isTopic) {
+          chips.push('<span class="creator-chip creator-chip--warn">Topic track · may block embed</span>');
+        }
+      } else {
+        const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(cleanQ)}`;
+        chips.push(`<a class="creator-chip creator-chip--link" href="${escapeHtml(ytSearchUrl)}" target="_blank" rel="noopener noreferrer">Find on YouTube ↗</a>`);
+      }
       previewBadges.innerHTML = chips.join('');
 
       preview.hidden = false;
@@ -255,7 +269,7 @@
       resultsWrap.hidden = false;
     }
 
-    [advGloss, advSpotify, advYtOverride, advIsrc].forEach((el) => {
+    [advGloss, advSpotify, advYtOverride, advYtBackup, advIsrc].forEach((el) => {
       el?.addEventListener('input', refreshGeneratedUrl);
     });
 
@@ -274,11 +288,15 @@
         const LP = window.LyricsProviders;
         const ytId = LP.extractYouTubeId(raw);
         let searchQuery = raw;
+        let isTopic = false;
 
         if (ytId) {
           const ytInfo = await LP.resolveYouTubeTitle(ytId);
           if (ytInfo && ytInfo.query) {
             searchQuery = ytInfo.query;
+          }
+          if (ytInfo && /-\s*topic$/i.test(ytInfo.authorName || '')) {
+            isTopic = true;
           }
         }
 
@@ -288,9 +306,14 @@
           return;
         }
 
+        lastResolved = { query: '', ytId, isTopic, meta: null };
         renderCandidates(list, ytId, searchQuery);
         selectCandidate(list[0] || null, ytId, searchQuery, 0);
-        showToast(list.length > 1 ? 'Pick the exact version or open the top match' : 'Link ready — copy or open your song page');
+        if (isTopic) {
+          showToast('Note: Topic uploads often block embeds — add a regular YT video if needed');
+        } else {
+          showToast(list.length > 1 ? 'Pick the exact version or open the top match' : 'Link ready — copy or open your song page');
+        }
       } catch (_) {
         showToast('Lookup failed — check connection and try again');
       } finally {
@@ -333,9 +356,9 @@
   track.songwriters = [];
   track.singerNames = { v1: 'Lead', v2: 'Feature', v1000: 'Together' };
   track.youtubeId = customYt || '';
-  track.youtubeFallbackIds = [];
-  track.youtubeMusicUrl = customYt ? `https://music.youtube.com/watch?v=${encodeURIComponent(customYt)}` : '';
-  track.youtubeUrl = customYt ? `https://youtu.be/${encodeURIComponent(customYt)}` : '';
+  track.youtubeFallbackIds = (customYt2 && customYt2 !== customYt) ? [customYt2] : [];
+  track.youtubeUrl = customYt ? `https://www.youtube.com/watch?v=${encodeURIComponent(customYt)}` : '';
+  track.youtubeMusicUrl = '';
   track.spotifyTrackId = customSp || '';
   track.spotifyUrl = customSp ? `https://open.spotify.com/track/${encodeURIComponent(customSp)}` : '';
   track.appleMusicUrl = '';
@@ -388,8 +411,15 @@
     }
     if (drawerTitle) drawerTitle.textContent = t.title || 'Now Playing';
     if (favicon && t.artwork?.albumCover) favicon.href = t.artwork.albumCover;
-    if (blockedPill && (t.youtubeMusicUrl || t.youtubeUrl)) {
-      blockedPill.href = t.youtubeMusicUrl || t.youtubeUrl;
+    if (blockedPill) {
+      if (t.youtubeUrl) {
+        blockedPill.href = t.youtubeUrl;
+      } else {
+        const searchQ = [t.title, t.artists].filter(Boolean).join(' ').trim();
+        blockedPill.href = searchQ
+          ? `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQ)}`
+          : 'https://www.youtube.com/';
+      }
     }
 
     const author = t.author || cfg.author || 'AlishanLabib';
@@ -403,8 +433,14 @@
     if (extBox) {
       const links = [];
       if (t.spotifyUrl) links.push({ name: 'Spotify', sub: 'Track', url: t.spotifyUrl });
-      if (t.youtubeMusicUrl || t.youtubeUrl) {
-        links.push({ name: 'YT Music', sub: 'Audio', url: t.youtubeMusicUrl || t.youtubeUrl });
+      if (t.youtubeUrl) {
+        links.push({ name: 'YouTube', sub: 'Watch', url: t.youtubeUrl });
+      } else if (t.title) {
+        links.push({
+          name: 'YouTube',
+          sub: 'Search',
+          url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${t.title} ${t.artists || ''}`.trim())}`,
+        });
       }
       if (t.appleMusicUrl) {
         links.push({ name: 'Apple Music', sub: t.album || 'Album', url: t.appleMusicUrl });

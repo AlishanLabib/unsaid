@@ -1,7 +1,7 @@
 /* ==========================================================================
    UNSAID Platform Default Config (Zero hardcoded song!)
    When opened at `/` with no URL parameters, UNSAID shows the Creator homepage
-   so anyone can paste a YouTube / YT Music link or search any song to generate
+   so anyone can paste a YouTube link or search any song to generate
    a shareable player link (`/?q=...&yt=...`).
    ========================================================================== */
 

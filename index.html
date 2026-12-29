@@ -112,7 +112,7 @@
     <div class="creator-shell">
       <div class="creator-hero">
         <h1 class="creator-title">Every song holds something <em>unsaid.</em></h1>
-        <p class="creator-sub">Paste any YouTube or YouTube Music link — or search a song — to generate a live animated, word-by-word lyrics page you can share anywhere.</p>
+        <p class="creator-sub">Paste any YouTube video link — or search a song — to generate a live animated, word-by-word lyrics page you can share anywhere.</p>
       </div>
 
       <form class="creator-card" id="creatorForm" autocomplete="off">
@@ -140,20 +140,24 @@
         <div class="creator-adv" id="creatorAdv" hidden>
           <div class="creator-adv__grid">
             <div class="creator-field">
-              <label for="advGloss">Italic subtitle (optional)</label>
-              <input type="text" id="advGloss" placeholder="e.g. a quiet line under the artist" maxlength="80" />
+              <label for="advYtOverride">YouTube video link / ID</label>
+              <input type="text" id="advYtOverride" placeholder="https://youtu.be/... (avoid Topic if blocked)" />
+            </div>
+            <div class="creator-field">
+              <label for="advYtBackup">Backup YouTube link / ID</label>
+              <input type="text" id="advYtBackup" placeholder="Auto-used if primary blocks embed" />
             </div>
             <div class="creator-field">
               <label for="advSpotify">Spotify link or track ID</label>
               <input type="text" id="advSpotify" placeholder="https://open.spotify.com/track/..." />
             </div>
             <div class="creator-field">
-              <label for="advYtOverride">YouTube link / ID override</label>
-              <input type="text" id="advYtOverride" placeholder="Paste audio video if different" />
-            </div>
-            <div class="creator-field">
               <label for="advIsrc">ISRC (optional exact match)</label>
               <input type="text" id="advIsrc" placeholder="e.g. USUG12503219" maxlength="16" />
+            </div>
+            <div class="creator-field creator-field--full">
+              <label for="advGloss">Italic subtitle (optional)</label>
+              <input type="text" id="advGloss" placeholder="e.g. a quiet line under the artist" maxlength="80" />
             </div>
           </div>
         </div>
@@ -323,14 +327,14 @@
         </div>
       </div>
 
-      <!-- Invisible in-viewport YouTube Music audio host -->
+      <!-- Invisible in-viewport YouTube audio host -->
       <div class="yt-audio-host" id="ytAudioHost" aria-hidden="true">
         <div id="ytPlayerMount"></div>
       </div>
 
-      <!-- Shown only when embedding is restricted -->
+      <!-- Shown only when embedding is restricted or no YouTube link is set -->
       <a class="yt-blocked-pill" id="ytBlockedPill" href="#" target="_blank" rel="noopener noreferrer" hidden>
-        <span id="ytBlockedText">Embed restricted here · Open on YT Music</span>
+        <span id="ytBlockedText">Embed restricted here · Open on YouTube</span>
         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
           <polyline points="15 3 21 3 21 9"/>

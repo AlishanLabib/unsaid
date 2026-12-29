@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Fast YouTube / YouTube Music Audio Engine (iOS Safari & Android Chrome)
+   Fast YouTube Audio Engine (PC, iOS Safari & Android Chrome)
    • Kept mounted in-viewport (opacity: 0.001) — never display:none, which
      causes infinite buffering on mobile Safari & Android Chromium!
    • Synchronous playVideo() inside user tap gesture for instant playback
@@ -28,12 +28,13 @@
       this._lastYtRawSec = -1;
       this._lastYtPollPerf = 0;
 
-      // Official YouTube Music Topic ID + fallbacks (filtered cleanly for custom URL songs)
+      // Primary YouTube video ID + optional backup upload (?yt2=...)
       this.ytVideoIds = [this.track.youtubeId, ...(this.track.youtubeFallbackIds || [])].filter(Boolean);
       this.ytIdIndex = 0;
       this.ytPlayer = null;
       this.ytReady = false;
       this.ytFailed = false;
+      this._hasNoVideo = this.ytVideoIds.length === 0;
       this._ytPendingPlay = false;
       this._ytPendingSeekSec = null;
       this._bufferWatchdog = null;
@@ -43,6 +44,7 @@
         this._initYouTube();
       } else {
         this.ytFailed = true;
+        this._showBlockedPill('No YouTube link · Search on YouTube');
       }
     }
 
@@ -82,7 +84,7 @@
           this.ytFailed = true;
           this.isBuffering = false;
           this._emitState();
-          this._showBlockedPill('YouTube unavailable · Open YT Music');
+          this._showBlockedPill('YouTube unavailable · Open on YouTube');
         }
       }, 9000);
 
@@ -192,8 +194,8 @@
                 this.isPlaying = false;
                 this.isBuffering = false;
                 this._emitState();
-                this._showBlockedPill('Embed blocked · Open on YT Music');
-                this.cb.onToast?.('YouTube blocked embedding here — tap Open on YT Music');
+                this._showBlockedPill('Embed blocked · Open on YouTube');
+                this.cb.onToast?.('YouTube blocked embedding this upload — try another video or Open on YouTube');
               },
             },
           });
@@ -201,7 +203,7 @@
           this.ytFailed = true;
           this.isBuffering = false;
           this._emitState();
-          this._showBlockedPill('Audio unavailable · Open on YT Music');
+          this._showBlockedPill('Audio unavailable · Open on YouTube');
         }
       };
 
@@ -217,7 +219,7 @@
           this.ytFailed = true;
           this.isBuffering = false;
           this._emitState();
-          this._showBlockedPill('YouTube offline · Open on YT Music');
+          this._showBlockedPill('YouTube offline · Open on YouTube');
         };
         document.head.appendChild(script);
       }
@@ -288,7 +290,11 @@
 
     play() {
       if (this.ytFailed) {
-        this.cb.onToast?.('Embed blocked — tap Open on YT Music');
+        this.cb.onToast?.(
+          this._hasNoVideo
+            ? 'No YouTube link set — tap Search on YouTube'
+            : 'Embed blocked — try another YT link or Open on YouTube'
+        );
         return;
       }
       if (!this.ytReady) {

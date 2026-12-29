@@ -1051,6 +1051,19 @@ body[data-page="home"] .topbar__actions {
   background: rgba(246, 201, 165, 0.09);
 }
 
+.creator-chip--link {
+  text-decoration: none;
+  color: #93c4d6;
+  border-color: rgba(147, 196, 214, 0.34);
+  background: rgba(147, 196, 214, 0.09);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.creator-chip--link:hover {
+  background: rgba(147, 196, 214, 0.18);
+  color: #fff;
+}
+
 .creator-adv__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1061,6 +1074,10 @@ body[data-page="home"] .topbar__actions {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.creator-field--full {
+  grid-column: 1 / -1;
 }
 
 .creator-field label {
