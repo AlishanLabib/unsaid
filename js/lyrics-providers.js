@@ -12,8 +12,9 @@
        (prevents wrong-song collisions like Kodak Black "ZEZE" or Beyoncé "ALREADY")
      • Cross-provider quality ranking: word > line > plain (never stops at
        unsynced plain text when another source has synced lyrics)
-     • Bangla rule: when original lyrics are Bangla (lang=bn or Bengali script),
-       English translations are suppressed so only pure original Bangla is shown.
+     • Translation toggle: when ON, official TTML translations or auto English
+       translations show for any non-English song (including Bangla).
+       When OFF (&tr=0), original lyrics only are shown for every language.
    ========================================================================== */
 
 (function () {
@@ -380,13 +381,13 @@
     const bodyTextSample = (body.textContent || '').slice(0, 400);
     const originalIsBangla = isBanglaLanguage(rootLang, bodyTextSample);
 
-    // Extract official embedded English translation (skipped only when disabled or Bangla).
+    // Extract official embedded English translation whenever the switch is ON.
     // Do NOT gate on !rootLang.startsWith('en') because some non-English TTML files on
     // lrc.red carry a mislabeled xml:lang="en" root attribute while still including real
     // <translation xml:lang="en-US"> subtitles.
     const translationMap = new Map();
     let translationLang = null;
-    if (includeTranslation && !originalIsBangla) {
+    if (includeTranslation) {
       const translationNodes = allByLocal(doc, 'translation');
       const chosenTrans = translationNodes.find((tr) => {
         const lang = (getAttrAny(tr, ['lang']) || '').toLowerCase();
@@ -501,8 +502,7 @@
         const origText = origWords.map((w) => w.text).join(' ').trim() || (bgText ? '' : (p.textContent || '').trim());
         if (!origText && !bgText) return;
 
-        const lineIsBangla = isBanglaLanguage(rootLang, origText || bgText);
-        const transText = (!lineIsBangla && !originalIsBangla) ? (translationMap.get(key) || '') : '';
+        const transText = translationMap.get(key) || '';
         const hasTranslation = Boolean(transText) && Boolean(origText) && norm(transText) !== norm(origText);
 
         const primaryWords = hasTranslation
@@ -1105,9 +1105,9 @@
 
   /**
    * When "Translate with lyrics" is ON and the selected lyric source has no
-   * official embedded <translation>, automatically translates non-English,
-   * non-Bangla lyrics into English while projecting onto the exact original
-   * word-by-word vocal timing curve.
+   * official embedded <translation>, automatically translates non-English
+   * lyrics (including Bangla) into English while projecting onto the exact
+   * original word-by-word vocal timing curve.
    */
   async function attachAutoTranslation(result) {
     if (!result || !Array.isArray(result.lines) || !result.lines.length) return result;
@@ -1120,7 +1120,9 @@
       .join(' ');
 
     if (!sample) return result;
-    if (isBanglaLanguage(result.originalLang, sample)) return result;
+    if (isBanglaLanguage(result.originalLang, sample)) {
+      result.originalLang = 'bn';
+    }
 
     // Group non-vocalise lines into safe URL-length batches (~1100 chars each)
     const eligible = result.lines
@@ -1148,9 +1150,9 @@
       const firstBatch = await translateBatchToEnglish(batches[0].map((b) => b.text));
       const detected = firstBatch.detected || result.originalLang || '';
 
-      // Respect original-only rule for English and Bangla tracks!
-      if (!detected || detected === 'en' || detected.startsWith('en-') || isBanglaLanguage(detected, sample)) {
-        if (detected) result.originalLang = isBanglaLanguage(detected, sample) ? 'bn' : detected;
+      // Respect original-only rule for English tracks only (Bangla translates when toggle is ON)
+      if (!detected || detected === 'en' || detected.startsWith('en-')) {
+        if (detected) result.originalLang = detected;
         return result;
       }
 

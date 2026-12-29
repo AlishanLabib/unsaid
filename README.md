@@ -18,7 +18,7 @@ Every day, we share songs, lyrics, and little pieces of ourselves across social 
 - **Player (`/?q=...&yt=...`)**
   - **Apple Music Animated Artwork:** Edge-cached `/api/artwork` proxy loads `1:1` and `3:4` HLS motion covers for supported albums, with HD cover and YouTube thumbnail fallback.
   - **Ranked Multi-Provider Lyrics:** Queries **`lrc.red`** (direct ISRC + `search.json`), **`BiniLyrics`**, **`LyricsPlus`**, **`Unison`**, and **`LRCLIB`** in parallel with strict title/artist/duration gating (`word` > `line` > `plain`).
-  - **Smart Translation:** Uses official embedded TTML `<translations>` first, falls back to automatic English translation when the switch is **ON**, and keeps **English** and **Bangla** tracks original-only (rendered with `Noto Sans Bengali`).
+  - **Smart Translation:** Uses official embedded TTML `<translations>` first and falls back to automatic English translation for any non-English track (including Bangla, rendered with `Noto Sans Bengali`) when **`Translate with lyrics`** is **ON**. Turn it **OFF** (`&tr=0`) for original lyrics only.
   - **Lyrics Source Credit:** Displays a clickable source credit, sync mode, translation mode, and songwriters right after the final lyric line.
   - **Artist Signatures:** Fetches exact-matched autographs from [`artistsignature.velixir.run`](https://artistsignature.velixir.run/) and renders clean white ink.
   - **YouTube Playback & Failover:** Official YouTube IFrame API mounted in-viewport for reliable startup on PC, iOS Safari, and Android Chrome, with optional `&yt2=` backup video failover.

@@ -1264,7 +1264,7 @@
             : 'plain text';
         const transTag = result.hasTranslation
           ? ` + ${result.translationLang}${result.translationSource === 'auto' ? ' auto' : ''} translation`
-          : (showTranslation && result.originalLang !== 'en' && result.originalLang !== 'bn' && result.originalLang !== 'unknown'
+          : (showTranslation && result.originalLang !== 'en' && result.originalLang !== 'unknown'
             ? ' (no official translation)'
             : '');
         lastLyricMeta = {
