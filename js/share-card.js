@@ -117,13 +117,17 @@
       }
       ctx.restore();
 
+      const rawHeaderTitle = this.track.title || '';
+      const shortHeaderTitle = rawHeaderTitle.length > 34 ? `${rawHeaderTitle.slice(0, 33).trim()}…` : rawHeaderTitle;
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 42px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(this.track.title, cx + coverSize + 30, cy + 52);
+      ctx.font = '800 40px "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif';
+      ctx.fillText(shortHeaderTitle, cx + coverSize + 30, cy + 52);
 
+      const rawHeaderArtist = this.track.artists || '';
+      const shortHeaderArtist = rawHeaderArtist.length > 44 ? `${rawHeaderArtist.slice(0, 43).trim()}…` : rawHeaderArtist;
       ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      ctx.font = '500 26px "Inter", sans-serif';
-      ctx.fillText(this.track.artists, cx + coverSize + 30, cy + 90);
+      ctx.font = '500 25px "Inter", "Noto Sans Bengali", sans-serif';
+      ctx.fillText(shortHeaderArtist, cx + coverSize + 30, cy + 90);
 
       if (this.track.gloss) {
         ctx.fillStyle = isTeal ? '#93c4d6' : '#ddb8a1';
@@ -153,11 +157,11 @@
         const blocks = [];
         let h = 0;
         lines.forEach((ln, idx) => {
-          ctx.font = `800 ${preset.en}px "Plus Jakarta Sans", sans-serif`;
+          ctx.font = `800 ${preset.en}px "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif`;
           const enWrapped = this._wrapText(ctx, ln.text, maxTextW);
           let esWrapped = [];
           if (includeEs && ln.esText) {
-            ctx.font = `500 ${preset.es}px "Plus Jakarta Sans", sans-serif`;
+            ctx.font = `500 ${preset.es}px "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif`;
             esWrapped = this._wrapText(ctx, ln.esText, maxTextW);
           }
           const bH = enWrapped.length * preset.enGap + (esWrapped.length ? 8 + esWrapped.length * preset.esGap : 0);
@@ -200,7 +204,7 @@
 
         ctx.save();
         ctx.fillStyle = '#ffffff';
-        ctx.font = `800 ${chosen.en}px "Plus Jakarta Sans", sans-serif`;
+        ctx.font = `800 ${chosen.en}px "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif`;
         ctx.shadowColor = blk.ln.singer === 'v2' ? 'rgba(122,186,209,0.45)' : 'rgba(221,184,161,0.4)';
         ctx.shadowBlur = lines.length > 2 ? 20 : 28;
         blk.enWrapped.forEach((el, li) => {
@@ -213,7 +217,7 @@
         if (blk.esWrapped.length) {
           y += 4;
           ctx.fillStyle = blk.ln.singer === 'v2' ? 'rgba(147,196,214,0.82)' : 'rgba(221,184,161,0.84)';
-          ctx.font = `500 ${chosen.es}px "Plus Jakarta Sans", sans-serif`;
+          ctx.font = `500 ${chosen.es}px "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif`;
           blk.esWrapped.forEach((sl, si) => {
             ctx.fillText(sl, cx, y + si * chosen.esGap - (chosen.en * 0.25));
           });

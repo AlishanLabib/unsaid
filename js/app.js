@@ -17,6 +17,9 @@
   const customSp = window.LyricsProviders?.extractSpotifyId(customSpRaw) || customSpRaw;
   const customIsrc = (urlParams.get('isrc') || '').trim();
   const customGloss = (urlParams.get('gloss') || '').trim();
+  const customAlbumId = (urlParams.get('albumId') || '').trim();
+  const customStorefront = (urlParams.get('sf') || '').trim().toLowerCase().slice(0, 2);
+  const customDurSec = Number(urlParams.get('dur') || 0) || 0;
 
   const isPlayerMode = Boolean(queryParam || customYt || customIsrc);
   document.body.dataset.page = isPlayerMode ? 'player' : 'home';
@@ -108,6 +111,8 @@
     const previewTitle = document.getElementById('previewTitle');
     const previewArtist = document.getElementById('previewArtist');
     const previewBadges = document.getElementById('previewBadges');
+    const resultsWrap = document.getElementById('creatorResults');
+    const resultsList = document.getElementById('creatorResultsList');
 
     const output = document.getElementById('creatorOutput');
     const generatedUrlInput = document.getElementById('generatedUrlInput');
@@ -116,6 +121,12 @@
     const ambientA = document.getElementById('ambientPosterA');
 
     let lastResolved = null;
+    let lastCandidates = [];
+
+    function fmtDurSec(ms) {
+      const s = Math.max(0, Math.round((ms || 0) / 1000));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
 
     btnToggleAdv?.addEventListener('click', () => {
       const open = advPanel.hidden;
@@ -129,6 +140,9 @@
       if (lastResolved.query) params.set('q', lastResolved.query);
       const ytVal = window.LyricsProviders.extractYouTubeId(advYtOverride.value) || lastResolved.ytId;
       if (ytVal) params.set('yt', ytVal);
+      if (lastResolved.meta?.collectionId) params.set('albumId', String(lastResolved.meta.collectionId));
+      if (lastResolved.meta?.storefront) params.set('sf', lastResolved.meta.storefront);
+      if (lastResolved.meta?.durationMs) params.set('dur', String(Math.round(lastResolved.meta.durationMs / 1000)));
       const spVal = window.LyricsProviders.extractSpotifyId(advSpotify.value);
       if (spVal) params.set('sp', spVal);
       const isrcVal = advIsrc.value.trim();
@@ -145,6 +159,102 @@
       btnOpenGenerated.href = url;
     }
 
+    function selectCandidate(meta, ytId, fallbackQuery, activeIndex) {
+      const LP = window.LyricsProviders;
+      const title = meta?.title || fallbackQuery || 'Selected Track';
+      const artists = meta?.artists || '';
+      const coreTitle = meta ? LP.stripDecorations(meta.title) : fallbackQuery;
+      const primaryArtist = meta ? meta.artists.split(/\s*(?:&|,|\/)\s*/)[0].trim() : '';
+      const cleanQ = meta ? `${coreTitle} ${primaryArtist}`.trim() : fallbackQuery;
+
+      lastResolved = {
+        query: cleanQ,
+        ytId: ytId || (lastResolved && lastResolved.ytId) || '',
+        meta,
+      };
+
+      previewTitle.textContent = title;
+      previewArtist.textContent = artists || (lastResolved.ytId ? `YouTube ID: ${lastResolved.ytId}` : '');
+      const artUrl = meta?.artwork?.albumCover || (lastResolved.ytId ? `https://i.ytimg.com/vi/${lastResolved.ytId}/hqdefault.jpg` : '');
+      if (artUrl) {
+        previewArt.src = artUrl;
+        ambientA.style.backgroundImage = `url('${artUrl}')`;
+        ambientA.classList.add('is-visible');
+      }
+      previewMotionTag.hidden = true;
+
+      const chips = [];
+      if (meta?.album) chips.push(`<span class="creator-chip">${escapeHtml(meta.album)}</span>`);
+      if (meta?.durationMs) chips.push(`<span class="creator-chip">${fmtDurSec(meta.durationMs)}</span>`);
+      if (meta?.isVariant && meta.variantLabel) {
+        chips.push(`<span class="creator-chip creator-chip--warn">${escapeHtml(meta.variantLabel)}</span>`);
+      }
+      if (lastResolved.ytId) chips.push('<span class="creator-chip creator-chip--live">YT Audio</span>');
+      previewBadges.innerHTML = chips.join('');
+
+      preview.hidden = false;
+      refreshGeneratedUrl();
+      output.hidden = false;
+
+      if (resultsList) {
+        resultsList.querySelectorAll('.creator-result-item').forEach((el, idx) => {
+          const on = idx === activeIndex;
+          el.classList.toggle('is-active', on);
+          el.setAttribute('aria-selected', String(on));
+        });
+      }
+
+      if (meta?.collectionId) {
+        const expectedColId = meta.collectionId;
+        LP.fetchAnimatedArtwork(expectedColId, meta.storefront).then((motion) => {
+          if (motion && motion.found && lastResolved?.meta?.collectionId === expectedColId) {
+            previewMotionTag.hidden = false;
+            if (!previewBadges.textContent.includes('Animated Cover')) {
+              previewBadges.insertAdjacentHTML('afterbegin', '<span class="creator-chip creator-chip--live">Animated Cover</span>');
+            }
+          }
+        });
+      }
+    }
+
+    function renderCandidates(list, ytId, fallbackQuery) {
+      lastCandidates = list || [];
+      if (!resultsWrap || !resultsList) return;
+      if (lastCandidates.length <= 1) {
+        resultsWrap.hidden = true;
+        resultsList.innerHTML = '';
+        return;
+      }
+
+      resultsList.innerHTML = lastCandidates.map((item, idx) => {
+        const thumb = item.artwork?.albumCover || '';
+        const dur = fmtDurSec(item.durationMs);
+        const tag = item.isVariant && item.variantLabel
+          ? `<span class="creator-result-tag">${escapeHtml(item.variantLabel)}</span>`
+          : '<span class="creator-result-tag creator-result-tag--orig">Original</span>';
+        return (
+          `<button type="button" class="creator-result-item${idx === 0 ? ' is-active' : ''}" role="option" aria-selected="${idx === 0}" data-cand-idx="${idx}">` +
+          (thumb ? `<img class="creator-result-thumb" src="${escapeHtml(thumb)}" alt="" loading="lazy" />` : '<span class="creator-result-thumb"></span>') +
+          `<span class="creator-result-info">` +
+          `<span class="creator-result-title">${escapeHtml(item.title)}</span>` +
+          `<span class="creator-result-sub">${escapeHtml(item.artists)}${item.album ? ` · ${escapeHtml(item.album)}` : ''}</span>` +
+          `</span>` +
+          `<span class="creator-result-meta">${tag}<span class="creator-result-dur">${dur}</span></span>` +
+          `</button>`
+        );
+      }).join('');
+
+      resultsList.querySelectorAll('.creator-result-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.candIdx);
+          if (lastCandidates[idx]) {
+            selectCandidate(lastCandidates[idx], ytId, fallbackQuery, idx);
+          }
+        });
+      });
+      resultsWrap.hidden = false;
+    }
+
     [advGloss, advSpotify, advYtOverride, advIsrc].forEach((el) => {
       el?.addEventListener('input', refreshGeneratedUrl);
     });
@@ -158,10 +268,11 @@
       btnLookup.querySelector('span').textContent = 'Finding…';
       preview.hidden = true;
       output.hidden = true;
+      if (resultsWrap) resultsWrap.hidden = true;
 
       try {
         const LP = window.LyricsProviders;
-        let ytId = LP.extractYouTubeId(raw);
+        const ytId = LP.extractYouTubeId(raw);
         let searchQuery = raw;
 
         if (ytId) {
@@ -171,52 +282,15 @@
           }
         }
 
-        const meta = searchQuery ? await LP.fetchTrackMetadata(searchQuery) : null;
-        if (!meta && !ytId) {
+        const list = searchQuery ? await LP.searchTracks(searchQuery, { limit: 6 }) : [];
+        if (!list.length && !ytId) {
           showToast('Could not find that song — try "Title Artist" or paste a YouTube link');
           return;
         }
 
-        const title = meta?.title || searchQuery || 'Selected Track';
-        const artists = meta?.artists || '';
-        const cleanQ = meta ? `${meta.title} ${meta.artists.split(/[&,]/)[0].trim()}`.trim() : searchQuery;
-
-        lastResolved = {
-          query: cleanQ,
-          ytId,
-          meta,
-        };
-
-        previewTitle.textContent = title;
-        previewArtist.textContent = artists || (ytId ? `YouTube ID: ${ytId}` : '');
-        const artUrl = meta?.artwork?.albumCover || (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '');
-        if (artUrl) {
-          previewArt.src = artUrl;
-          ambientA.style.backgroundImage = `url('${artUrl}')`;
-          ambientA.classList.add('is-visible');
-        }
-        previewMotionTag.hidden = true;
-
-        const chips = [];
-        if (meta?.album) chips.push(`<span class="creator-chip">${escapeHtml(meta.album)}</span>`);
-        if (ytId) chips.push('<span class="creator-chip creator-chip--live">YT Audio</span>');
-        previewBadges.innerHTML = chips.join('');
-
-        preview.hidden = false;
-        refreshGeneratedUrl();
-        output.hidden = false;
-
-        // Check in parallel for animated Apple Music artwork!
-        if (meta?.collectionId) {
-          LP.fetchAnimatedArtwork(meta.collectionId, meta.storefront).then((motion) => {
-            if (motion && motion.found) {
-              previewMotionTag.hidden = false;
-              previewBadges.insertAdjacentHTML('afterbegin', '<span class="creator-chip creator-chip--live">Animated Cover</span>');
-            }
-          });
-        }
-
-        showToast('Link ready — copy or open your song page');
+        renderCandidates(list, ytId, searchQuery);
+        selectCandidate(list[0] || null, ytId, searchQuery, 0);
+        showToast(list.length > 1 ? 'Pick the exact version or open the top match' : 'Link ready — copy or open your song page');
       } catch (_) {
         showToast('Lookup failed — check connection and try again');
       } finally {
@@ -289,8 +363,20 @@
     const madeByFooter = document.getElementById('madeByFooter');
     const madeByName = document.getElementById('madeByName');
 
-    if (titleEl) titleEl.textContent = t.title || 'UNSAID';
-    if (subEl) subEl.textContent = t.artists || '';
+    const LP = window.LyricsProviders;
+    const split = LP?.splitTitleAndFeat ? LP.splitTitleAndFeat(t.title || '') : { mainTitle: t.title || '', featText: '' };
+    const displayTitle = split.mainTitle || t.title || 'UNSAID';
+    const displayArtists = split.featText
+      ? (t.artists ? `${t.artists} (feat. ${split.featText})` : `feat. ${split.featText}`)
+      : (t.artists || '');
+
+    if (titleEl) {
+      titleEl.textContent = displayTitle;
+      titleEl.classList.toggle('is-long', displayTitle.length > 22 && displayTitle.length <= 36);
+      titleEl.classList.toggle('is-xlong', displayTitle.length > 36);
+      titleEl.title = t.title || '';
+    }
+    if (subEl) subEl.textContent = displayArtists;
     if (glossWrap && glossText) {
       if (t.gloss) {
         glossText.textContent = t.gloss;
@@ -886,9 +972,13 @@
 
     // 1. Fetch official track metadata from iTunes Search API
     let meta = null;
-    if (searchQuery) {
+    if (searchQuery || customAlbumId) {
       try {
-        meta = await LP.fetchTrackMetadata(searchQuery);
+        meta = await LP.fetchTrackMetadata(searchQuery, {
+          albumId: customAlbumId,
+          storefront: customStorefront || 'us',
+          expectedDurationSec: customDurSec,
+        });
       } catch (_) {}
     }
 
