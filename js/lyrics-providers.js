@@ -1289,21 +1289,31 @@
 
   async function resolveYouTubeTitle(videoId) {
     if (!videoId) return null;
-    try {
-      const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
-      const raw = await fetchTextWithTimeout(url, 6000);
-      const json = JSON.parse(raw);
-      return {
-        rawTitle: json.title || '',
-        authorName: json.author_name || '',
-        query: cleanSongQuery(json.title || '', json.author_name || ''),
-        thumbnail: json.thumbnail_url || '',
-        isMusicVideo: isMusicVideoUpload(json.title || '', json.author_name || ''),
-        isTopic: /-\s*topic$/i.test(json.author_name || ''),
-      };
-    } catch (_) {
-      return null;
+    const ytWatch = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+    const endpoints = [
+      `/api/yt?id=${encodeURIComponent(videoId)}`,
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(ytWatch)}&format=json`,
+      `https://noembed.com/embed?url=${encodeURIComponent(ytWatch)}`,
+    ];
+
+    for (const url of endpoints) {
+      try {
+        const raw = await fetchTextWithTimeout(url, 5500);
+        if (raw.trim().startsWith('<')) continue;
+        const json = JSON.parse(raw);
+        if (json && json.title) {
+          return {
+            rawTitle: json.title || '',
+            authorName: json.author_name || '',
+            query: cleanSongQuery(json.title || '', json.author_name || ''),
+            thumbnail: json.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            isMusicVideo: isMusicVideoUpload(json.title || '', json.author_name || ''),
+            isTopic: /-\s*topic$/i.test(json.author_name || ''),
+          };
+        }
+      } catch (_) {}
     }
+    return null;
   }
 
   window.LyricsProviders = {

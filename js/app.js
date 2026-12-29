@@ -179,11 +179,12 @@
 
     function selectCandidate(meta, ytId, fallbackQuery, activeIndex) {
       const LP = window.LyricsProviders;
-      const title = meta?.title || fallbackQuery || 'Selected Track';
+      const safeFallback = /^https?:\/\//i.test(String(fallbackQuery || '')) ? '' : String(fallbackQuery || '');
+      const title = meta?.title || safeFallback || (ytId ? 'YouTube Video' : 'Selected Track');
       const artists = meta?.artists || '';
-      const coreTitle = meta ? LP.stripDecorations(meta.title) : LP.stripDecorations(fallbackQuery);
+      const coreTitle = meta ? LP.stripDecorations(meta.title) : LP.stripDecorations(safeFallback);
       const primaryArtist = meta ? meta.artists.split(/\s*(?:&|,|\/)\s*/)[0].trim() : '';
-      const cleanQ = meta ? `${coreTitle} ${primaryArtist}`.trim() : fallbackQuery;
+      const cleanQ = meta ? `${coreTitle} ${primaryArtist}`.trim() : safeFallback;
 
       lastResolved = {
         query: cleanQ,
@@ -342,8 +343,15 @@
       try {
         const LP = window.LyricsProviders;
         const parsedShare = parseUnsaidShareUrl(raw);
-        let ytId = parsedShare ? (LP.extractYouTubeId(parsedShare.yt) || parsedShare.yt) : LP.extractYouTubeId(raw);
-        let searchQuery = parsedShare ? (parsedShare.q || '') : raw;
+        const directYtId = LP.extractYouTubeId(raw);
+        const rawIsUrl = /^https?:\/\//i.test(raw);
+        let ytId = parsedShare
+          ? (LP.extractYouTubeId(parsedShare.yt) || parsedShare.yt)
+          : directYtId;
+        // CRITICAL: Never send a YouTube or web URL as the song search query!
+        let searchQuery = parsedShare
+          ? (parsedShare.q || '')
+          : (directYtId || rawIsUrl ? '' : raw);
         let isTopic = false;
         let isMusicVideo = false;
 
@@ -357,7 +365,7 @@
 
         if (ytId) {
           const ytInfo = await LP.resolveYouTubeTitle(ytId);
-          if (!searchQuery && ytInfo && ytInfo.query) {
+          if (ytInfo && ytInfo.query && !searchQuery) {
             searchQuery = ytInfo.query;
           }
           if (ytInfo) {
@@ -366,11 +374,17 @@
           }
         }
 
-        searchQuery = LP.stripDecorations ? LP.stripDecorations(searchQuery) : searchQuery;
+        searchQuery = /^https?:\/\//i.test(searchQuery)
+          ? ''
+          : (LP.stripDecorations ? LP.stripDecorations(searchQuery) : searchQuery);
+
         const list = searchQuery ? await LP.searchTracks(searchQuery, { limit: 6 }) : [];
         if (!list.length && !ytId) {
           showToast('Could not find that song — try "Title Artist" or paste a YouTube link');
           return;
+        }
+        if (!list.length && ytId && !searchQuery) {
+          showToast('Could not read that YouTube title — type the song name & paste the YT link in optional details');
         }
 
         lastResolved = { query: '', ytId, isTopic, isMusicVideo, meta: null };
@@ -414,7 +428,13 @@
   // ========================================================================
   // MODE 2: LIVE SONG PLAYER (`/?q=...&yt=...`)
   // ========================================================================
-  track.title = queryParam || 'Loading…';
+  // Self-heal broken URLs where a raw YouTube URL was accidentally passed inside `?q=`
+  const rawQIsUrl = /^https?:\/\//i.test(queryParam);
+  const recoveredYtFromQ = rawQIsUrl ? (window.LyricsProviders?.extractYouTubeId(queryParam) || '') : '';
+  const effectiveYt = customYt || recoveredYtFromQ;
+  const effectiveQuery = rawQIsUrl ? '' : queryParam;
+
+  track.title = effectiveQuery || 'Loading…';
   track.artists = '';
   track.gloss = customGloss;
   track.album = '';
@@ -424,9 +444,9 @@
   track.collectionId = null;
   track.songwriters = [];
   track.singerNames = { v1: 'Lead', v2: 'Feature', v1000: 'Together' };
-  track.youtubeId = customYt || '';
-  track.youtubeFallbackIds = (customYt2 && customYt2 !== customYt) ? [customYt2] : [];
-  track.youtubeUrl = customYt ? `https://www.youtube.com/watch?v=${encodeURIComponent(customYt)}` : '';
+  track.youtubeId = effectiveYt || '';
+  track.youtubeFallbackIds = (customYt2 && customYt2 !== effectiveYt) ? [customYt2] : [];
+  track.youtubeUrl = effectiveYt ? `https://www.youtube.com/watch?v=${encodeURIComponent(effectiveYt)}` : '';
   track.youtubeMusicUrl = '';
   track.spotifyTrackId = customSp || '';
   track.spotifyUrl = customSp ? `https://open.spotify.com/track/${encodeURIComponent(customSp)}` : '';
@@ -1069,9 +1089,9 @@
     const LP = window.LyricsProviders;
     if (!LP) return;
 
-    let searchQuery = LP.stripDecorations ? LP.stripDecorations(queryParam) : queryParam;
-    if (customYt && !track.artwork.albumCover) {
-      const ytThumb = `https://i.ytimg.com/vi/${encodeURIComponent(customYt)}/hqdefault.jpg`;
+    let searchQuery = LP.stripDecorations ? LP.stripDecorations(effectiveQuery) : effectiveQuery;
+    if (effectiveYt && !track.artwork.albumCover) {
+      const ytThumb = `https://i.ytimg.com/vi/${encodeURIComponent(effectiveYt)}/hqdefault.jpg`;
       track.artwork = Object.assign({}, track.artwork, {
         albumCover: ytThumb,
         squarePoster: ytThumb,
@@ -1082,9 +1102,13 @@
       artwork.setMode('cover');
       shareCard.setCover(ytThumb);
     }
-    if (!searchQuery && customYt) {
-      const ytInfo = await LP.resolveYouTubeTitle(customYt);
-      if (ytInfo && ytInfo.query) searchQuery = LP.stripDecorations(ytInfo.query);
+    if (!searchQuery && effectiveYt) {
+      const ytInfo = await LP.resolveYouTubeTitle(effectiveYt);
+      if (ytInfo && ytInfo.query) {
+        searchQuery = LP.stripDecorations(ytInfo.query);
+        track.title = searchQuery;
+        hydrateTrackUI(track, lastLyricMeta);
+      }
     }
     if (searchQuery && LP.stripDecorations(track.title) !== track.title) {
       track.title = searchQuery;
