@@ -1232,8 +1232,22 @@
     return '';
   }
 
+  function isMusicVideoUpload(rawTitle, authorName) {
+    const t = String(rawTitle || '');
+    const a = String(authorName || '');
+    if (/-\s*topic$/i.test(a)) return false;
+    if (/\b(?:official\s*audio|audio\s*only|lyric\s*video|lyrical)\b/i.test(t) && !/\b(?:music\s*video|full\s*video|video\s*song)\b/i.test(t)) {
+      return false;
+    }
+    return /\b(?:official\s*(?:music\s*)?video|music\s*video|full\s*video(?:\s*song)?|video\s*song|video|m\/v|mv)\b/i.test(t)
+      || /VEVO$/i.test(a);
+  }
+
   function cleanSongQuery(rawTitle, authorName) {
-    const stripped = stripDecorations(rawTitle);
+    const stripped = stripDecorations(rawTitle)
+      .replace(/\b(?:official\s*(?:music\s*)?video|full\s*video(?:\s*song)?|video\s*song|lyrical\s*video|lyric\s*video|official\s*audio|full\s*audio|music\s*video|visualizer|m\/v|mv|video)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     let a = String(authorName || '')
       .replace(/\s*-\s*Topic$/i, '')
       .replace(/VEVO$/i, '')
@@ -1242,12 +1256,18 @@
 
     if (stripped.includes(' - ')) {
       const [left, ...rest] = stripped.split(' - ');
-      const artistPart = primaryArtistOf(left);
-      const titlePart = rest.join(' - ').trim();
-      return `${titlePart} ${artistPart}`.trim();
+      const leftClean = left.trim();
+      const rightClean = rest.join(' - ').trim();
+      const artistPart = primaryArtistOf(leftClean);
+      // Keep both cleanly without dropping words when channel is VEVO/movie upload
+      return /VEVO$/i.test(String(authorName || ''))
+        ? `${leftClean} ${rightClean}`.trim()
+        : `${rightClean} ${artistPart}`.trim();
     }
     const artistPrimary = primaryArtistOf(a);
-    return artistPrimary && !norm(stripped).includes(norm(artistPrimary))
+    // Avoid appending generic label names like "SonyMusicIndia"
+    const looksLikeLabel = /(?:music|records|entertainment|series|vevo|india|pictures|films|studio|studios|official)/i.test(artistPrimary);
+    return artistPrimary && !looksLikeLabel && !norm(stripped).includes(norm(artistPrimary))
       ? `${stripped} ${artistPrimary}`
       : stripped;
   }
@@ -1263,6 +1283,8 @@
         authorName: json.author_name || '',
         query: cleanSongQuery(json.title || '', json.author_name || ''),
         thumbnail: json.thumbnail_url || '',
+        isMusicVideo: isMusicVideoUpload(json.title || '', json.author_name || ''),
+        isTopic: /-\s*topic$/i.test(json.author_name || ''),
       };
     } catch (_) {
       return null;
@@ -1278,6 +1300,7 @@
     extractYouTubeId,
     extractSpotifyId,
     cleanSongQuery,
+    isMusicVideoUpload,
     stripDecorations,
     splitTitleAndFeat,
     hasBanglaScript,

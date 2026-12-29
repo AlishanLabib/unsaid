@@ -116,6 +116,12 @@
     const previewBadges = document.getElementById('previewBadges');
     const resultsWrap = document.getElementById('creatorResults');
     const resultsList = document.getElementById('creatorResultsList');
+    const suggestWrap = document.getElementById('creatorSuggest');
+    const suggestNote = document.getElementById('creatorSuggestNote');
+    const suggestTopicLink = document.getElementById('suggestTopicLink');
+    const suggestOfficialLink = document.getElementById('suggestOfficialLink');
+    const suggestLyricLink = document.getElementById('suggestLyricLink');
+    const btnSwapYtLink = document.getElementById('btnSwapYtLink');
 
     const output = document.getElementById('creatorOutput');
     const generatedUrlInput = document.getElementById('generatedUrlInput');
@@ -135,6 +141,13 @@
       const open = advPanel.hidden;
       advPanel.hidden = !open;
       btnToggleAdv.setAttribute('aria-expanded', String(open));
+    });
+
+    btnSwapYtLink?.addEventListener('click', () => {
+      if (advPanel) advPanel.hidden = false;
+      btnToggleAdv?.setAttribute('aria-expanded', 'true');
+      advYtOverride?.focus();
+      advYtOverride?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     function buildShareUrl() {
@@ -176,6 +189,7 @@
         query: cleanQ,
         ytId: ytId || (lastResolved && lastResolved.ytId) || '',
         isTopic: Boolean(lastResolved && lastResolved.isTopic),
+        isMusicVideo: Boolean(lastResolved && lastResolved.isMusicVideo),
         meta,
       };
 
@@ -198,13 +212,32 @@
       if (lastResolved.ytId) {
         chips.push('<span class="creator-chip creator-chip--live">YouTube Audio</span>');
         if (lastResolved.isTopic) {
-          chips.push('<span class="creator-chip creator-chip--warn">Topic track · may block embed</span>');
+          chips.push('<span class="creator-chip creator-chip--live">Topic · Best Sync</span>');
+        } else if (lastResolved.isMusicVideo) {
+          chips.push('<span class="creator-chip creator-chip--warn">Music Video</span>');
         }
-      } else {
-        const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(cleanQ)}`;
-        chips.push(`<a class="creator-chip creator-chip--link" href="${escapeHtml(ytSearchUrl)}" target="_blank" rel="noopener noreferrer">Find on YouTube ↗</a>`);
       }
       previewBadges.innerHTML = chips.join('');
+
+      // Populate top-suggested YouTube Topic / Official Audio / Lyric Video search links
+      if (suggestWrap && cleanQ) {
+        const ytSearch = (suffix) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${cleanQ} ${suffix}`.trim())}`;
+        if (suggestTopicLink) suggestTopicLink.href = ytSearch('topic');
+        if (suggestOfficialLink) suggestOfficialLink.href = ytSearch('official audio');
+        if (suggestLyricLink) suggestLyricLink.href = ytSearch('lyric video');
+        if (suggestNote) {
+          if (lastResolved.isMusicVideo) {
+            suggestNote.innerHTML = 'Music video detected — use <strong>Topic Audio</strong> or <strong>Official Audio</strong> for exact lyric sync:';
+          } else if (lastResolved.isTopic) {
+            suggestNote.innerHTML = '<strong>Topic upload</strong> selected (best sync). If it blocks playback, try <strong>Official Audio</strong> or <strong>Lyric Video</strong>:';
+          } else if (!lastResolved.ytId) {
+            suggestNote.innerHTML = 'Pick the audio link below (<strong>Topic Audio</strong> recommended for best sync), then tap <strong>Swap YT link</strong>:';
+          } else {
+            suggestNote.innerHTML = 'Need better sync or hit a block? Try <strong>Topic Audio</strong>, <strong>Official Audio</strong>, or <strong>Lyric Video</strong>:';
+          }
+        }
+        suggestWrap.hidden = false;
+      }
 
       preview.hidden = false;
       refreshGeneratedUrl();
@@ -283,20 +316,23 @@
       preview.hidden = true;
       output.hidden = true;
       if (resultsWrap) resultsWrap.hidden = true;
+      if (suggestWrap) suggestWrap.hidden = true;
 
       try {
         const LP = window.LyricsProviders;
         const ytId = LP.extractYouTubeId(raw);
         let searchQuery = raw;
         let isTopic = false;
+        let isMusicVideo = false;
 
         if (ytId) {
           const ytInfo = await LP.resolveYouTubeTitle(ytId);
           if (ytInfo && ytInfo.query) {
             searchQuery = ytInfo.query;
           }
-          if (ytInfo && /-\s*topic$/i.test(ytInfo.authorName || '')) {
-            isTopic = true;
+          if (ytInfo) {
+            isTopic = Boolean(ytInfo.isTopic);
+            isMusicVideo = Boolean(ytInfo.isMusicVideo);
           }
         }
 
@@ -306,11 +342,13 @@
           return;
         }
 
-        lastResolved = { query: '', ytId, isTopic, meta: null };
+        lastResolved = { query: '', ytId, isTopic, isMusicVideo, meta: null };
         renderCandidates(list, ytId, searchQuery);
         selectCandidate(list[0] || null, ytId, searchQuery, 0);
-        if (isTopic) {
-          showToast('Note: Topic uploads often block embeds — add a regular YT video if needed');
+        if (isMusicVideo) {
+          showToast('Music video detected — check Topic Audio below for better sync');
+        } else if (isTopic) {
+          showToast('Topic upload selected (best sync) — add Backup if embed blocks');
         } else {
           showToast(list.length > 1 ? 'Pick the exact version or open the top match' : 'Link ready — copy or open your song page');
         }
