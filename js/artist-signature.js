@@ -20,7 +20,20 @@
       .trim();
   }
 
-  function rankSignature(item) {
+  const GENERIC_COLOR_OR_COMMON_NAMES = new Set([
+    'black', 'white', 'red', 'blue', 'green', 'gold', 'silver', 'pink', 'purple', 'orange', 'yellow', 'grey', 'gray', 'brown',
+    'dark', 'light', 'love', 'star', 'fire', 'ice', 'king', 'queen', 'vikings', 'viking', 'wolf', 'lion', 'shadow',
+  ]);
+
+  function getFilename(url) {
+    try {
+      return decodeURIComponent(String(url || '').split('?')[0].split('/').pop() || '');
+    } catch (_) {
+      return String(url || '').split('?')[0].split('/').pop() || '';
+    }
+  }
+
+  function rankSignature(item, targetArtistNorm) {
     const asset = item && item.asset && typeof item.asset === 'object' ? item.asset : null;
     const url = [
       asset && asset.url,
@@ -40,10 +53,30 @@
     const licenseScore = { known: 2, requires_review: 1 }[licenseStatus] || 0;
     const formatScore = { svg: 2, png: 1 }[format] || 0;
     const verification = String(item.verification || '').toLowerCase();
+    const isVerified = verification === 'artist_verified' || verification === 'verified';
+    const hasEntityId = Boolean(item.artist && (item.artist.musicbrainz_id || item.artist.wikidata_id));
     const trustScore = { artist_verified: 3, verified: 2, unverified: 1 }[verification] || 0;
     const aspect = width > 0 && height > 0 ? width / height : 2.5;
-    const score = licenseScore * 1000 + formatScore * 100 + trustScore * 10 + (aspect >= 1.4 ? 1 : 0);
 
+    // Strict quality gates for unverified Wikimedia results (prevents 1934 invitation
+    // cards like "Vikings" and ink-color filenames like "*_Signature_Black.png"!)
+    if (!isVerified && !hasEntityId) {
+      // Only allow vector SVG or transparent-capable PNG (reject JPEG photos/posters/cards)
+      if (format !== 'svg' && format !== 'png') return null;
+
+      // Reject tall portrait posters/documents (while keeping square/tall autographs like Sia 0.96, mgk 1.18)
+      if (width > 0 && height > 0 && aspect < 0.78) return null;
+
+      // Reject generic color/common words unless verified by MusicBrainz/Wikidata
+      if (targetArtistNorm && GENERIC_COLOR_OR_COMMON_NAMES.has(targetArtistNorm)) return null;
+
+      // Filename must look like an actual signature/autograph (not a poster or invitation)
+      const fileLow = getFilename(url).toLowerCase();
+      if (!/(?:sig|signature|autograph|firma|underskrift|unterschrift)/.test(fileLow)) return null;
+      if (/(?:invitation|carton|poster|affiche|flyer|cover|album|portrait|photo|grave|plaque|logo_)/.test(fileLow)) return null;
+    }
+
+    const score = licenseScore * 1000 + formatScore * 100 + trustScore * 10 + (aspect >= 1.4 ? 1 : 0);
     return { url, format, width, height, aspect, score, area: width * height };
   }
 
@@ -88,6 +121,7 @@
 
           let minX = w, minY = h, maxX = 0, maxY = 0;
           let found = false;
+          let inkPixels = 0;
 
           for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
@@ -108,6 +142,7 @@
 
               if (alpha > 18) {
                 found = true;
+                inkPixels++;
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
                 if (y < minY) minY = y;
@@ -118,6 +153,12 @@
 
           if (!found) {
             resolve({ src: url, processed: false, aspect: nw / nh });
+            return;
+          }
+
+          // Reject dense photo/poster scans mistakenly labeled as signatures (>58% solid ink)
+          if (isPaperScan && inkPixels > w * h * 0.58) {
+            resolve(null);
             return;
           }
 
@@ -180,7 +221,7 @@
         }
 
         const ranked = candidates
-          .map(rankSignature)
+          .map((item) => rankSignature(item, target))
           .filter(Boolean)
           .sort((a, b) => b.score - a.score || b.area - a.area);
 
