@@ -105,6 +105,17 @@ module.exports = async function handler(req, res) {
       const targetDur = Number((req.query && req.query.dur) || 0) || 0;
       const artistNorm = String((req.query && req.query.artist) || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
       const artistToks = artistNorm.split(' ').filter((t) => t.length >= 2);
+      const qNorm = rawQuery.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      // Derive core song title tokens by removing artist tokens
+      const titleToks = qNorm.split(' ').filter((t) => t.length >= 2 && !artistToks.includes(t));
+
+      const VARIANT_RX = [
+        { key: 'remix', rx: /\b(?:remix|flip|bootleg|mashup|edit|vip|rework)\b/i, pen: 520 },
+        { key: 'acoustic', rx: /\b(?:acoustic|unplugged|stripped|piano\s*version)\b/i, pen: 420 },
+        { key: 'live', rx: /\b(?:live\s+(?:at|in|on|from|performance|session)|\(live\)|\[live\]|concert)\b/i, pen: 420 },
+        { key: 'cover', rx: /\b(?:cover|tribute|karaoke|instrumental)\b/i, pen: 500 },
+        { key: 'speed', rx: /\b(?:slowed|sped\s*up|nightcore|reverb|8d|bass\s*boosted|1\s*hour|loop)\b/i, pen: 500 },
+      ];
 
       const [topicList, audioList, lyricsList] = await Promise.all([
         searchYouTubeRaw(`${rawQuery} topic`).catch(() => []),
@@ -117,22 +128,45 @@ module.exports = async function handler(req, res) {
       for (const item of [...topicList, ...audioList, ...lyricsList]) {
         if (seen.has(item.id)) continue;
         seen.add(item.id);
+        const titleLow = (item.title || '').toLowerCase();
+        const titleClean = titleLow.replace(/[^a-z0-9']+/g, ' ').trim();
+        const titleWords = new Set(titleClean.split(/\s+/));
         const hay = `${item.title} ${item.channel}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
         const artistHit = !artistToks.length || artistToks.some((tok) => hay.includes(tok));
+
+        // Require exact word match on core title tokens (blocks "Somebody's Baby" for "Somebody")
+        const missingTitleWord = titleToks.some((tok) => !titleWords.has(tok) && !titleClean.split(/\s+/).some((w) => w === tok));
+        const titlePenalty = titleToks.length && missingTitleWord ? 360 : 0;
+
+        // Heavily penalize unrequested remixes / covers / slowed / acoustic / live
+        let variantPenalty = 0;
+        for (const rule of VARIANT_RX) {
+          if (rule.rx.test(titleLow) && !rule.rx.test(rawQuery)) {
+            variantPenalty += rule.pen;
+          }
+        }
+
         // Penalize random cover "- Topic" channels (e.g. "Lilly Oxford - Topic" for Sia)
-        const coverPenalty = (item.kind === 'topic' && artistToks.length && !artistHit) ? 400 : (!artistHit ? 180 : 0);
+        const coverPenalty = (item.kind === 'topic' && artistToks.length && !artistHit) ? 450 : (!artistHit ? 220 : 0);
+
         const durPenalty = targetDur && item.durationSec
-          ? Math.min(40, Math.abs(item.durationSec - targetDur))
+          ? Math.min(80, Math.abs(item.durationSec - targetDur))
           : 0;
+
+        // Small penalty for non-English subtitle uploads unless requested
+        const subPenalty = (/\bsub\.?\s*espa[nñ]ol|\btradu[cç][aã]o|\blirik\b/i.test(titleLow) && !/\b(?:sub|lirik|tradu)/i.test(rawQuery)) ? 90 : 0;
+
+        const isClean = !variantPenalty && !titlePenalty && artistHit && coverPenalty === 0;
         merged.push(Object.assign({}, item, {
           _artistHit: artistHit,
-          _score: item.rank * 100 + coverPenalty + durPenalty,
+          _isClean: isClean,
+          _score: item.rank * 100 + coverPenalty + titlePenalty + variantPenalty + subPenalty + durPenalty,
         }));
       }
 
       merged.sort((a, b) => a._score - b._score);
 
-      // Guarantee balanced ordered picks: real-artist Topic/Audio -> Official Audio -> Lyrics
+      // Guarantee balanced ordered picks: clean Topic/Audio -> Official Audio -> Lyrics
       const picked = [];
       const used = new Set();
       const takeBest = (predicate) => {
@@ -143,22 +177,27 @@ module.exports = async function handler(req, res) {
         }
       };
 
-      takeBest((x) => x.kind === 'topic' && x._artistHit);
-      takeBest((x) => x.kind === 'audio' && /official\s*audio/i.test(x.title) && x._artistHit);
-      takeBest((x) => x.kind === 'audio' && x._artistHit);
-      takeBest((x) => x.kind === 'lyrics' && x._artistHit);
+      takeBest((x) => x.kind === 'topic' && x._isClean);
+      takeBest((x) => x.kind === 'audio' && /official\s*audio/i.test(x.title) && x._isClean);
+      takeBest((x) => x.kind === 'audio' && x._isClean);
+      takeBest((x) => x.kind === 'lyrics' && x._isClean);
+      takeBest((x) => x.kind === 'lyrics' && x._isClean);
 
       for (const item of merged) {
-        if (picked.length >= 5) break;
-        if (!used.has(item.id) && (item._artistHit || picked.length < 3)) {
+        if (picked.length >= 6) break;
+        if (!used.has(item.id) && (item._isClean || picked.length < 3)) {
           used.add(item.id);
           picked.push(item);
         }
       }
 
-      // Final display sort: topic -> audio -> lyrics -> video (keeping cover penalties last)
-      picked.sort((a, b) => (a._artistHit === b._artistHit ? 0 : a._artistHit ? -1 : 1) || a.rank - b.rank || a._score - b._score);
-      const clean = picked.map(({ _score, _artistHit, ...rest }) => rest);
+      // Final display sort: clean first -> topic -> audio -> lyrics -> video
+      picked.sort((a, b) =>
+        (a._isClean === b._isClean ? 0 : a._isClean ? -1 : 1) ||
+        a.rank - b.rank ||
+        a._score - b._score
+      );
+      const clean = picked.map(({ _score, _artistHit, _isClean, ...rest }) => rest);
 
       return res.status(200).json({ ok: true, results: clean });
     } catch (_) {
