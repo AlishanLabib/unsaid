@@ -1349,6 +1349,12 @@
     // Slight preference for cleaner original title strings
     if (!/[(\[]/.test(tName)) score += 10;
 
+    // Prefer flagship explicit editions over "cleaned" duplicates (animated artwork
+    // on Apple Music is typically attached to explicit/flagship releases).
+    const exp = r.collectionExplicitness || r.trackExplicitness || '';
+    if (exp === 'explicit') score += 8;
+    else if (exp === 'cleaned') score -= 6;
+
     return {
       r,
       score,
@@ -1401,19 +1407,22 @@
       }
     }
 
-    // Deduplicate by trackId or normalized (coreTitle + primaryArtist + duration)
+    // Score first, then deduplicate keeping the HIGHEST-scoring edition (so explicit beats cleaned)
+    const scoredAll = combined
+      .map((r) => scoreItunesCandidate(r, rawQ, expectedDur))
+      .sort((a, b) => b.score - a.score);
+
     const seen = new Set();
     const deduped = [];
-    for (const r of combined) {
+    for (const item of scoredAll) {
+      const r = item.r;
       const key = `${norm(r.trackName)}|${norm(primaryArtistOf(r.artistName))}|${Math.round((r.trackTimeMillis || 0) / 2000)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      deduped.push(r);
+      deduped.push(item);
     }
 
     return deduped
-      .map((r) => scoreItunesCandidate(r, rawQ, expectedDur))
-      .sort((a, b) => b.score - a.score)
       .slice(0, maxResults)
       .map((x) => formatTrackResult(x.r));
   }
@@ -1457,7 +1466,7 @@
     try {
       const apiBase = (window.UNSAID_CONFIG && window.UNSAID_CONFIG.artworkApi) || '/api/artwork';
       const url = `${apiBase}?albumId=${encodeURIComponent(albumId)}&storefront=${encodeURIComponent(storefront || 'us')}`;
-      const raw = await fetchTextWithTimeout(url, 8000);
+      const raw = await fetchTextWithTimeout(url, 12000);
       const data = JSON.parse(raw);
       return data && data.found ? data : null;
     } catch (_) {
