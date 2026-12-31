@@ -1120,12 +1120,35 @@
   let lastEnergySet = 0;
   let lastChapterLabel = '';
   let lastSecCurrent = -1;
+  const eqBars = [...document.querySelectorAll('.brand-mark__bar')];
+  const eqIdleHeights = [0.48, 0.95, 0.62];
 
   function frame(now) {
     const mediaMs = player.getCurrentTimeMs();
     const durMs = player.getDurationMs();
 
     lyrics.update(mediaMs);
+
+    // Drive the logo equalizer smoothly from playback time + active lyric energy
+    // (works identically on Brave, Chrome, Edge, Firefox, Android, and iOS Safari).
+    if (eqBars.length === 3) {
+      if (player.isPlaying) {
+        const t = mediaMs / 1000;
+        const hasVocal = lyrics.activeIndex >= 0;
+        const amp = hasVocal ? 0.96 : 0.66;
+        // Rhythmic multi-harmonic pulse synced to song position (pauses cleanly when paused)
+        const b1 = 0.28 + amp * (0.34 + 0.34 * Math.abs(Math.sin(t * 4.35 + 0.2)));
+        const b2 = 0.32 + amp * (0.36 + 0.32 * Math.abs(Math.sin(t * 5.8 + 1.15)));
+        const b3 = 0.26 + amp * (0.32 + 0.34 * Math.abs(Math.sin(t * 4.95 + 2.4)));
+        eqBars[0].style.transform = `scaleY(${Math.min(1.06, b1).toFixed(3)})`;
+        eqBars[1].style.transform = `scaleY(${Math.min(1.08, b2).toFixed(3)})`;
+        eqBars[2].style.transform = `scaleY(${Math.min(1.04, b3).toFixed(3)})`;
+      } else {
+        for (let i = 0; i < 3; i++) {
+          eqBars[i].style.transform = `scaleY(${eqIdleHeights[i]})`;
+        }
+      }
+    }
 
     if (!isDragging && durMs > 0) {
       const pct = Math.max(0, Math.min(100, (mediaMs / durMs) * 100));
